@@ -298,7 +298,7 @@ when those Cividge behaviors are required.
 
 Install and start Kubo, then normally set its RPC URL to `http://127.0.0.1:5001`. Enable automatic Kubo pinning only after the connection test succeeds.
 
-- When automatic Kubo pinning is enabled but Kubo is unavailable, Filebase FIFO safely pauses rather than releasing objects without preservation.
+- When automatic Kubo pinning is enabled but Kubo is unavailable, Filebase FIFO safely pauses rather than releasing objects without preservation. Two named exceptions retire an object's Links and release it without pinning: objects whose Links have all expired, and stream media while the Worker-defense setting (kuboSkipMediaPin, on by default) is enabled. See INVARIANTS [INV-MANUAL-LAST-PLACEMENT-RELEASE].
 - Check Kubo's storage path and available space. Keep important data in another backup or pinning service.
 - Do not expose the Kubo API through `0.0.0.0:5001`, router port forwarding, or a public reverse proxy.
 - For remote use, prefer a Tailnet-only HTTPS endpoint such as Tailscale Serve instead of opening ports to the internet.
