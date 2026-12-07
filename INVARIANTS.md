@@ -536,8 +536,11 @@ retrieval routeとpublic IPFS network gatewayは混同しない。
 * Gateway観測はLink削除、Lifecycle変更、Placement releaseを許可しない。複数回の失敗による自動退役も行わない。
 
 ### [INV-MANUAL-LAST-PLACEMENT-RELEASE] 最後の管理Placementの明示解放
-* FIFO/自動容量解放は、Linkが残るObjectの最後の`PRESENT` managed Placementを解放してはならない。
+* FIFO/自動容量解放は、アクティブなLinkが残るObjectの最後の`PRESENT` managed Placementを解放してはならない。一般ファイル、および動画/音声で `kuboSkipMediaPin` が無効な場合は、FIFOは先にKuboへ保存するか、警告してスキップしなければならない。
 * ユーザーがその保存先を明示的に外す操作では、他の`PRESENT` managed Placementがない場合に限り、配信保証が失われる旨を確認した後、ObjectLifecycleがその解放を許可してよい。Linkは削除せず、通常のrelease claim/actuator/reportを経由する。
+* ただし、付随する全Linkを通常のLink削除経路で先に退役させ（参照カウントを0にして）からObjectLifecycleへ解放を要求する、明示的なFIFO Link退役経路が2つある:
+  1. **期限切れObject**: 付随する全Linkが `expiresAt` を過ぎたObject（公開配信では既に404）は、FIFOが優先的に退役させ、Kubo保存は行わない。
+  2. **ストリームメディアのWorker防御（`kuboSkipMediaPin`、デフォルトON）**: R2カスタムドメイン外で配信される動画/音声のRangeリクエストはWorkerのリクエストクォータを消費するため、このポリシーが有効な間、FIFOは付随する全Linkを退役させ、Kuboへピン留めせずにPlacementを解放する。`kuboSkipMediaPin` を無効にすると、上記のKubo保存要件に戻る。
 
 ### [INV-DRIFT-HIDE-IS-PRESENTATION-ONLY] 未発見Linkの一覧非表示
 * `NOT_FOUND_FROM_CHECKED_GATEWAYS`のLinkを一括非表示にする操作は、同一ブラウザのmanaged-list presentationだけを変更する。公開Link、KV、ObjectLifecycle、Placementには影響せず、明示操作で再表示できる。
