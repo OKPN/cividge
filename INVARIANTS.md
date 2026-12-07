@@ -1,5 +1,7 @@
 # システム不変条件 (System Invariants) - Cividge Frontend
 
+> ミラー規約: 本書と `cividge-kv-worker/INVARIANTS.md` は29節を共有し、意図的に相互ミラーしている（BYOC のため各リポジトリは単独で完結する）。共有節を編集したら、もう一方にも同じ変更を入れよ。共有ID集合と FIFO 退役節のドリフトは `test/cross-repo-parity.test.js` が検出する。
+
 ## Password gate / cache boundary
 
 - **[INV-PASSWORD-GATE-CANNOT-BE-BYPASSED-BY-PRESENTATION]** 公開本文・Range・preview・OGPは同じLinkのパスワード／期限の境界に従う。認証成功応答と保護本文はno-storeとする。
