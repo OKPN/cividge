@@ -67,10 +67,11 @@ test("URL and configuration values reject executable schemes, credentials, and e
 });
 
 test("external Civitai statistic strings cannot inject markup", () => {
-  const start = source.indexOf("function createCivitaiStatsHtml(stats)");
-  const end = source.indexOf('\n}', start) + 2;
+  const gallerySource = readFileSync(new URL("../ui/civitai-gallery.js", import.meta.url), "utf8");
+  const start = gallerySource.indexOf("function createCivitaiStatsHtml(stats)");
+  const end = gallerySource.indexOf('\n}', start) + 2;
   const context = {};
-  runInNewContext(`${source.slice(start, end)}\nresult = createCivitaiStatsHtml({ heartCount: '1\" onmouseover=\"alert(1)', likeCount: 2 });`, context);
+  runInNewContext(`${gallerySource.slice(start, end)}\nresult = createCivitaiStatsHtml({ heartCount: '1\" onmouseover=\"alert(1)', likeCount: 2 });`, context);
   assert.doesNotMatch(context.result, /onmouseover|alert\(1\)/);
   assert.match(context.result, /<strong>2<\/strong>/);
 });
