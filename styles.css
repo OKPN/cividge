@@ -107,6 +107,16 @@ h2 {
   .topbar-status-pills {
     display: none !important;
   }
+  #allSettingsAccordionsContainer {
+    display: flex;
+    flex-direction: column;
+  }
+  #dataSyncAccordion {
+    order: -1;
+  }
+  .settings-status-chip {
+    display: inline-flex;
+  }
 }
 
 .panel {
@@ -675,6 +685,31 @@ input[type="range"] {
 
 .settings-accordion[open] summary::after {
   transform: rotate(90deg);
+}
+
+/* 設定アコーディオンの接続状態チップ（スマホ表示時のみ可視、生成は app.js） */
+.settings-status-chip {
+  display: none;
+  align-items: center;
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.settings-status-chip.is-set {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.settings-status-chip.is-unset {
+  color: var(--muted);
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.25);
 }
 
 .settings-content {

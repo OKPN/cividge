@@ -337,6 +337,7 @@ function applyLanguage(lang) {
 
   updateR2Status();
   updateStorageUsageUI();
+  updateSettingsStatusChips();
   // 言語切替でも、件数0のオンボーディングを含めストレージ領域を必ず
   // 現在の言語で再描画する。従来は一覧が1件以上の場合だけだったため、
   // 未設定時の案内カードが切替後に古いDOMのまま残っていた。
@@ -2363,6 +2364,7 @@ function applyAppImportPayload(payload) {
   fetchAndRenderCivitaiGallery();
   updateR2Status();
   updateCivitaiStatus();
+  updateSettingsStatusChips();
 
   // ☁️ 復元後に自動保存 & ファイル一覧同期を確実に実行
   if (hasRestoredAny) {
@@ -8203,6 +8205,48 @@ downloadSharexBtn?.addEventListener("click", async () => {
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(downloadUrl), 10000);
 });
+
+// ⚙️ 設定アコーディオンのサマリーに接続状態チップを表示する（スマホ表示時の確認用）。
+// チップ要素は JS が生成する。data-i18n の textContent 置換で summary の子要素が
+// 消えるため、呼び出しのたびに存在を確認して作り直す（自己修復）。
+// 可視化は styles.css 側でスマホ幅（max-width: 960px）のときだけ行う。
+function updateSettingsStatusChips() {
+  const hostOf = (raw) => {
+    try { return new URL(raw).host; } catch (_) { return ""; }
+  };
+  const kvUrl = (localStorage.getItem("kvWorkerUrl") || "").trim();
+  const kuboUrl = (localStorage.getItem("kuboRpcUrl") || "").trim();
+  const entries = [
+    { accordionId: "kvSettingsAccordion", configured: Boolean(kvUrl), detail: hostOf(kvUrl) },
+    { accordionId: "r2SettingsAccordion", configured: isR2Configured(), detail: (localStorage.getItem("r2BucketName") || "").trim() },
+    { accordionId: "filebaseSettingsAccordion", configured: isFilebaseConfigured(), detail: (localStorage.getItem("filebaseBucket") || "").trim() },
+    { accordionId: "kuboSettingsAccordion", configured: Boolean(kuboUrl), detail: hostOf(kuboUrl) },
+  ];
+  for (const entry of entries) {
+    const accordion = document.getElementById(entry.accordionId);
+    const summary = accordion ? accordion.querySelector("summary") : null;
+    if (!summary) continue;
+    let chip = summary.querySelector(".settings-status-chip");
+    if (!chip) {
+      chip = document.createElement("span");
+      chip.className = "settings-status-chip";
+      summary.appendChild(chip);
+    }
+    chip.textContent = entry.configured ? (entry.detail ? `設定済み · ${entry.detail}` : "設定済み") : "未設定";
+    chip.classList.toggle("is-set", entry.configured);
+    chip.classList.toggle("is-unset", !entry.configured);
+  }
+}
+
+// 設定の編集・保存・クリアはいずれもこのコンテナ内の操作なので、
+// input / change / click を委譲してチップを追随させる。
+const settingsChipsContainer = document.getElementById("allSettingsAccordionsContainer");
+if (settingsChipsContainer) {
+  settingsChipsContainer.addEventListener("input", updateSettingsStatusChips);
+  settingsChipsContainer.addEventListener("change", updateSettingsStatusChips);
+  settingsChipsContainer.addEventListener("click", updateSettingsStatusChips);
+}
+updateSettingsStatusChips();
 
 // 📱 スマホ表示時に設定アコーディオン群を Civitai パネル直下へ移動するレスポンシブ制御
 function setupResponsiveSettingsLayout() {
