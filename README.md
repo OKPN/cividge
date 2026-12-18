@@ -181,6 +181,12 @@ For a local production-like check:
 npm run preview
 ```
 
+### Connection Profiles & Multi-Domain Privacy Isolation
+
+Cividge supports **Connection Profiles** at the top of the settings drawer (and quick-switching in the top bar) so one frontend deployment can switch between multiple independent backend deployments.
+
+> **Important privacy recommendation**: If you use multiple custom domains and want strict privacy separation between usage contexts, **strongly prefer deploying separate `cividge-kv-worker` instances (with separate R2 buckets and KV namespaces) and switching profiles**, rather than hosting all custom domains on a single Worker. Even though public Link URLs are isolated per host, a shared Worker stores media in one shared R2 bucket (`R2_BUCKET`).
+
 ## 3. Connect services in Cividge
 
 Open [cividge.pages.dev](https://cividge.pages.dev/) or your own Pages deployment and configure services in this order:

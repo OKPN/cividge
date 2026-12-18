@@ -43,6 +43,7 @@
               <button type="button" class="status-pill" id="statusPillFilebase" title="Filebase (IPFS)"><span class="status-dot"></span>Filebase</button>
               <button type="button" class="status-pill" id="statusPillKubo" title="Kubo"><span class="status-dot"></span>Kubo</button>
             </div>
+            <select id="topbarProfileSelect" title="接続プロファイルを切り替え" aria-label="接続プロファイル" style="height: 36px; max-width: 150px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-strong); color: var(--text); font-size: 12px; cursor: pointer; outline: none;"></select>
             <button class="ghost-button settings-drawer-trigger" id="openSettingsDrawerButton" type="button" title="KV / R2 / Filebase / Kubo / スマホ共有 / 外部投稿設定を開く">
               <span>⚙️</span> <span data-i18n="openSettingsDrawer">接続・連携設定</span>
             </button>
@@ -389,6 +390,22 @@
               <div id="allSettingsAccordionsContainer">
                 <div id="cfSettingsContainer">
                 <div class="settings-content" style="padding: 14px 0 4px; display: flex; flex-direction: column; gap: 12px;">
+
+                  <div id="profileManagerGroup" class="setup-step-box" style="padding: 12px; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; background: rgba(56, 189, 248, 0.05);">
+                    <div style="font-size: 13px; font-weight: bold; color: #38bdf8; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                      <span data-i18n="profileSectionTitle">🔀 接続プロファイル</span>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                      <select id="drawerProfileSelect" style="width: 100%; height: 36px; background-color: #1a1c23; color: #f8fafc; color-scheme: dark; border: 1px solid var(--border); border-radius: 6px; padding: 0 10px; font-size: 12px; outline: none; cursor: pointer;"></select>
+                      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <button type="button" class="ghost-button" id="profileCreateBtn" style="flex: 1; min-width: 64px; height: 30px; font-size: 11px; padding: 0 8px;" data-i18n="profileCreateBtn">＋ 新規</button>
+                        <button type="button" class="ghost-button" id="profileDuplicateBtn" style="flex: 1; min-width: 64px; height: 30px; font-size: 11px; padding: 0 8px;" data-i18n="profileDuplicateBtn">複製</button>
+                        <button type="button" class="ghost-button" id="profileRenameBtn" style="flex: 1; min-width: 64px; height: 30px; font-size: 11px; padding: 0 8px;" data-i18n="profileRenameBtn">名前変更</button>
+                        <button type="button" class="ghost-button danger-button" id="profileDeleteBtn" style="flex: 1; min-width: 64px; height: 30px; font-size: 11px; padding: 0 8px;" data-i18n="profileDeleteBtn">削除</button>
+                      </div>
+                      <p style="margin: 0; font-size: 11px; color: var(--muted); line-height: 1.5;" data-i18n="profilePrivacyHint">※ 複数の独自ドメインを使い、かつプライバシー的に使う場面を分けたい場合は、1つの Worker に混ぜず Worker（と R2 バケット）を複数デプロイしてプロファイルを分けることを強く推奨します（同一 Worker では R2 ストレージが共有されるため）。</p>
+                    </div>
+                  </div>
 
                   <details class="settings-accordion cf-settings-accordion" id="kvSettingsAccordion">
                     <summary data-i18n="kvAccordionTitle">📚 KV 配信・管理 Worker</summary>

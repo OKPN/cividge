@@ -20,6 +20,7 @@ import { createWorkerClient } from "./api/worker-client.js";
 import { createFilenameTools } from "./upload/filename-policy.js";
 import { createUploadDestinationGuard } from "./ui/upload-destination.js";
 import { createStorageConnections } from "./storage/connections.js";
+import { createProfileManager } from "./storage/profiles.js";
 import { i18nDict, localizeLifecycleError } from "./ui/i18n.js";
 import { insertFilenamePatternToken } from "./ui/filename-pattern-input.js";
 import { canUseCivitaiPostIntent, projectedFinalUploadMedia, detectCivitaiMediaExtension, projectCivitaiDirectUrl } from "./ui/civitai-capability.js";
@@ -172,6 +173,13 @@ const cfBackupUrlButton = document.querySelector("#cfBackupUrlButton");
 const topbarSyncButton = document.querySelector("#topbarSyncButton");
 const settingsDrawerBackdrop = document.querySelector("#settingsDrawerBackdrop");
 const openSettingsDrawerButton = document.querySelector("#openSettingsDrawerButton");
+const topbarProfileSelect = document.querySelector("#topbarProfileSelect");
+const drawerProfileSelect = document.querySelector("#drawerProfileSelect");
+const profileCreateBtn = document.querySelector("#profileCreateBtn");
+const profileDuplicateBtn = document.querySelector("#profileDuplicateBtn");
+const profileRenameBtn = document.querySelector("#profileRenameBtn");
+const profileDeleteBtn = document.querySelector("#profileDeleteBtn");
+const profileManager = createProfileManager();
 const closeSettingsDrawerButton = document.querySelector("#closeSettingsDrawerButton");
 const statusPillKv = document.querySelector("#statusPillKv");
 const statusPillR2 = document.querySelector("#statusPillR2");
@@ -1448,6 +1456,7 @@ function loadSettings() {
   if (r2PerPageSelect) {
     r2PerPageSelect.value = String(managedController.getPerPage());
   }
+  renderProfileSelectors();
 
   loadTemplates();
 }
@@ -1827,11 +1836,122 @@ function saveR2SettingsAuto() {
   safeSaveField(adminApiToken, "adminApiToken");
   updateAdminTokenStatusUI();
 
+  profileManager.syncActiveFromStorage();
+  renderProfileSelectors();
   updateR2Status();
   render();
   // [INV-CORE-001] [INV-CORE-004] 文字入力中の 400ms debounce 通信（fetchAndRenderR2Files）は完全撤去。
   // 設定値の localStorage 保存と UI 状態更新のみを行い、入力中の重い通信連打を根絶。
 };
+
+function renderProfileSelectors() {
+  const { activeId, profiles } = profileManager.listProfiles();
+  for (const selectEl of [topbarProfileSelect, drawerProfileSelect]) {
+    if (!selectEl) continue;
+    selectEl.innerHTML = "";
+    for (const profile of profiles) {
+      const option = document.createElement("option");
+      option.value = profile.id;
+      option.textContent = profile.name;
+      if (profile.id === activeId) option.selected = true;
+      selectEl.appendChild(option);
+    }
+  }
+  if (profileDeleteBtn) {
+    profileDeleteBtn.disabled = profiles.length <= 1;
+  }
+}
+
+function isProfileSwitchBusy() {
+  const hasActiveUploads = uploadState.getResults().some(r => r && r.isUploading);
+  return hasActiveUploads || activeKuboPins.size > 0;
+}
+
+async function applyActiveProfileChange() {
+  managedController.invalidateObservation();
+  managedController.clear();
+  managedController.setTotalSize(0);
+  const nextProvider = localStorage.getItem("activeStorageTab") === "filebase" ? "filebase" : "r2";
+  managedController.selectView(nextProvider);
+  const nextPerPage = parseInt(localStorage.getItem("storagePerPage") || "10", 10);
+  if (Number.isFinite(nextPerPage)) managedController.setPerPage(nextPerPage);
+
+  loadSettings();
+  render();
+  const canRefresh = isR2Configured() || isFilebaseConfigured() || hasAdminAccess();
+  await fetchAndRenderR2Files({ forceRefresh: canRefresh });
+}
+
+for (const selectEl of [topbarProfileSelect, drawerProfileSelect]) {
+  selectEl?.addEventListener("change", async () => {
+    const targetId = selectEl.value;
+    const current = profileManager.getActiveProfile();
+    if (targetId === current.id) return;
+    if (isProfileSwitchBusy()) {
+      alert(getAppLanguage() === "en"
+        ? "Cannot switch profiles while an upload or Kubo pin is in progress."
+        : "アップロードや Kubo Pin 処理の実行中はプロファイルを切り替えできません。");
+      renderProfileSelectors();
+      return;
+    }
+    profileManager.switchProfile(targetId);
+    await applyActiveProfileChange();
+  });
+}
+
+profileCreateBtn?.addEventListener("click", async () => {
+  if (isProfileSwitchBusy()) {
+    alert(getAppLanguage() === "en"
+      ? "Cannot create/switch profiles while an upload or Kubo pin is in progress."
+      : "アップロードや Kubo Pin 処理の実行中はプロファイルを切り替えできません。");
+    return;
+  }
+  const name = prompt(getAppLanguage() === "en" ? "New profile name:" : "新しいプロファイル名:", "");
+  if (!name || !name.trim()) return;
+  profileManager.createProfile(name.trim(), { duplicateCurrent: false });
+  await applyActiveProfileChange();
+});
+
+profileDuplicateBtn?.addEventListener("click", async () => {
+  if (isProfileSwitchBusy()) {
+    alert(getAppLanguage() === "en"
+      ? "Cannot duplicate/switch profiles while an upload or Kubo pin is in progress."
+      : "アップロードや Kubo Pin 処理の実行中はプロファイルを切り替えできません。");
+    return;
+  }
+  const current = profileManager.getActiveProfile();
+  const defaultName = `${current.name} (Copy)`;
+  const name = prompt(getAppLanguage() === "en" ? "Duplicated profile name:" : "複製するプロファイル名:", defaultName);
+  if (!name || !name.trim()) return;
+  profileManager.createProfile(name.trim(), { duplicateCurrent: true });
+  await applyActiveProfileChange();
+});
+
+profileRenameBtn?.addEventListener("click", () => {
+  const current = profileManager.getActiveProfile();
+  const name = prompt(getAppLanguage() === "en" ? "Rename profile:" : "プロファイル名を変更:", current.name);
+  if (!name || !name.trim()) return;
+  profileManager.renameProfile(current.id, name.trim());
+  renderProfileSelectors();
+});
+
+profileDeleteBtn?.addEventListener("click", async () => {
+  if (isProfileSwitchBusy()) {
+    alert(getAppLanguage() === "en"
+      ? "Cannot delete/switch profiles while an upload or Kubo pin is in progress."
+      : "アップロードや Kubo Pin 処理の実行中はプロファイルを削除できません。");
+    return;
+  }
+  const { profiles } = profileManager.listProfiles();
+  if (profiles.length <= 1) return;
+  const current = profileManager.getActiveProfile();
+  const msg = getAppLanguage() === "en"
+    ? `Delete profile "${current.name}"? Local credentials in this profile will be removed.`
+    : `プロファイル「${current.name}」を削除しますか？このプロファイル内の接続設定も削除されます。`;
+  if (!confirm(msg)) return;
+  profileManager.deleteProfile(current.id);
+  await applyActiveProfileChange();
+});
 
 filebaseCorsButton?.addEventListener("click", configureFilebaseCors);
 
