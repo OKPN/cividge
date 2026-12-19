@@ -127,7 +127,6 @@
                       <input type="checkbox" id="keepWorkflowCheck">
                       <span class="section-label-text" data-i18n="keepWorkflowLabel">生成情報（ワークフロー）を保持する</span>
                     </label>
-                    <small style="font-size: 10.5px; color: var(--muted); line-height: 1.45;" data-i18n="keepWorkflowHint">WebP 出力のみ。元の ComfyUI / A1111 の生成情報を ComfyUI で読める形式で残します。PC 保存・軽量化用で、掲示板などに公開するときは OFF 推奨（生成情報も公開されます）。</small>
                   </div>
                 </div>
 
@@ -187,10 +186,10 @@
                 <label class="field" style="margin: 0;">
                   <span data-i18n="cachePolicyLabel">キャッシュポリシー</span>
                   <select id="uploadCachePolicySelect" style="height: 36px; font-size: 12px;">
-                    <option value="BOARD" selected data-i18n="cachePolicyBoard">掲示板・一時共有（削除反映を優先）</option>
-                    <option value="PUBLISHED" data-i18n="cachePolicyPublished">ブログ・記録（edge最大7日）</option>
+                    <option value="BOARD" selected data-i18n="cachePolicyBoard">掲示板・一時共有（エッジ 1時間〜1日）</option>
+                    <option value="PUBLISHED" data-i18n="cachePolicyPublished">ブログ・記録（エッジ最大 7日）</option>
                   </select>
-                  <small data-i18n="cachePolicyHint">Filebase・Kuboに保持されていない場合、公開edgeは最大1日です。ブラウザは短いキャッシュのままです。</small>
+                  <small data-i18n="cachePolicyHint">削除後に画像が残りやすいかどうかの切替です。ブラウザ側はどちらも短め（1時間〜1日）のままです。</small>
                 </label>
 
                 <details style="margin: auto 0 0; padding: 6px 8px; border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 6px; color: var(--muted); font-size: 10px; line-height: 1.4;">
