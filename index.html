@@ -122,6 +122,13 @@
                       </div>
                     </label>
                   </div>
+                  <div id="keepWorkflowArea" class="toggle-sub-area" style="margin-top: 6px; display: flex; flex-direction: column; gap: 3px;">
+                    <label class="check-label-row" id="keepWorkflowRow">
+                      <input type="checkbox" id="keepWorkflowCheck">
+                      <span class="section-label-text" data-i18n="keepWorkflowLabel">生成情報（ワークフロー）を保持する</span>
+                    </label>
+                    <small style="font-size: 10.5px; color: var(--muted); line-height: 1.45;" data-i18n="keepWorkflowHint">WebP 出力のみ。元の ComfyUI / A1111 の生成情報を ComfyUI で読める形式で残します。PC 保存・軽量化用で、掲示板などに公開するときは OFF 推奨（生成情報も公開されます）。</small>
+                  </div>
                 </div>
 
                 <div class="toggle-control-group" style="border-top: 1px dashed var(--border); padding-top: 10px;">

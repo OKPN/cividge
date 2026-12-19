@@ -3,6 +3,7 @@ import encodeJxl, { init as initJxl } from "@jsquash/jxl/encode.js";
 import jxlWasmUrl from "@jsquash/jxl/codec/enc/jxl_enc.wasm?url";
 import { conversionModeToMime, requireConvertedBlob } from "../view-policy.js";
 import { isConvertibleImage } from "../media-utils.js";
+import { extractComfyTexts, injectComfyMetadataIntoWebp } from "../media/metadata.js";
 
 let jxlInitialized = false;
 async function ensureJxl() {
@@ -42,7 +43,7 @@ function canvasToBlob(canvas, mimeType, quality) {
   });
 }
 
-export function createImageConverter({ getConversionMode, isConversionEnabled, qualityRange, createOutputName }) {
+export function createImageConverter({ getConversionMode, isConversionEnabled, qualityRange, createOutputName, shouldKeepWorkflow = () => false }) {
   async function convertImage(file, index = 0) {
     const isImage = isConvertibleImage(file);
 
@@ -73,6 +74,7 @@ export function createImageConverter({ getConversionMode, isConversionEnabled, q
 
     let finalBlob = null;
     let previewSrc = "";
+    let retainedWorkflow = false;
 
     try {
       const image = await loadImage(file);
@@ -95,6 +97,19 @@ export function createImageConverter({ getConversionMode, isConversionEnabled, q
       } else {
         // Canvas変換（生写真のGPS位置情報・Exifは自動更地化）
         finalBlob = await canvasToBlob(canvas, options.mimeType, options.quality);
+        // 明示オプション時のみ、ComfyUI / A1111 の生成情報だけを WebP へ再注入（PC 保存・軽量化用）
+        if (options.mimeType === "image/webp" && finalBlob && shouldKeepWorkflow()) {
+          try {
+            const texts = await extractComfyTexts(file);
+            const injected = await injectComfyMetadataIntoWebp(finalBlob, texts, canvas.width, canvas.height);
+            if (injected.injected) {
+              finalBlob = injected.blob;
+              retainedWorkflow = true;
+            }
+          } catch (metaErr) {
+            safeConsole.warn("Workflow retention skipped:", metaErr);
+          }
+        }
       }
       requireConvertedBlob(finalBlob, options.mimeType);
     } catch (err) {
@@ -114,7 +129,8 @@ export function createImageConverter({ getConversionMode, isConversionEnabled, q
       size: finalBlob.size,
       originalSize: file.size,
       isNonImage: false,
-      hasRescuedWf: Boolean(file.metaStatus?.hasWorkflow || file.metaStatus?.hasPrompt),
+      hasRescuedWf: retainedWorkflow || Boolean(file.metaStatus?.hasWorkflow || file.metaStatus?.hasPrompt),
+      retainedWorkflow,
     };
   }
 

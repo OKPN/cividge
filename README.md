@@ -187,6 +187,10 @@ Cividge supports **Connection Profiles** at the top of the settings drawer (and 
 
 > **Important privacy recommendation**: If you use multiple custom domains and want strict privacy separation between usage contexts, **strongly prefer deploying separate `cividge-kv-worker` instances (with separate R2 buckets and KV namespaces) and switching profiles**, rather than hosting all custom domains on a single Worker. Even though public Link URLs are isolated per host, a shared Worker stores media in one shared R2 bucket (`R2_BUCKET`).
 
+### Keeping AI generation metadata when converting to WebP (optional)
+
+By default, image conversion goes through the browser canvas, which strips all metadata (including ComfyUI / A1111 workflows) on purpose. When you want a smaller local copy that stays loadable in ComfyUI, turn on **Keep generation info (workflow)** in the Convert & Rename column (WebP output only, default OFF). Only the generation text (`workflow` / `prompt` / `parameters`) is copied from the source PNG/WebP into a ComfyUI-compatible EXIF chunk; GPS and camera Exif are never copied. Keep it OFF when publishing to public boards, because the embedded workflow becomes public too.
+
 ## 3. Connect services in Cividge
 
 Open [cividge.pages.dev](https://cividge.pages.dev/) or your own Pages deployment and configure services in this order:

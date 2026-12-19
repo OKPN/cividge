@@ -354,174 +354,251 @@ async function injectMetadataChunksIntoPng(pngBlobOrBuffer, chunks) {
   }
 }
 
-// 変換後の WebP (RIFF) バイナリに ComfyUI メタデータ (VP8X + EXIF チャンク) を再注入
-async function injectMetadataIntoWebp(webpBlobOrBuffer, texts, width = 0, height = 0) {
-  if (!texts || (!texts.workflow && !texts.prompt && !texts.parameters)) {
-    return webpBlobOrBuffer;
-  }
+// ==========================================
+// 🧬 WebP への生成情報 (ComfyUI / A1111) 注入・抽出エンジン
+// ComfyUI 本家フロントエンド (getWebpMetadata / parseExifData) が読む形式:
+//   EXIF チャンク内 IFD0 の文字列タグ (type=2) に "key:value" を格納する
+//   0x010f Make = "workflow:{...}" / 0x0110 Model = "prompt:{...}"
+//   (A1111 の parameters は 0x010e ImageDescription = "parameters:...")
+// 掲示板へ公開する用途では既定で OFF。PC 保存・軽量化用の明示オプション。
+// ==========================================
+const COMFY_TEXT_KEYS = ["workflow", "prompt", "parameters"];
 
-  const originalBlob = (webpBlobOrBuffer instanceof Blob) ? webpBlobOrBuffer : new Blob([webpBlobOrBuffer], { type: "image/webp" });
+function readAscii(bytes, start, length) {
+  let text = "";
+  for (let i = 0; i < length && start + i < bytes.length; i++) text += String.fromCharCode(bytes[start + i]);
+  return text;
+}
 
+function putComfyText(texts, key, value) {
+  const normalized = String(key || "").trim().toLowerCase();
+  if (!COMFY_TEXT_KEYS.includes(normalized) || !value) return;
+  if (!(normalized in texts)) texts[normalized] = value;
+}
+
+async function inflateBytes(bytes) {
+  if (typeof DecompressionStream === "undefined") return null;
   try {
-    const buffer = (webpBlobOrBuffer instanceof ArrayBuffer) ? webpBlobOrBuffer : await webpBlobOrBuffer.arrayBuffer();
-    const view = new DataView(buffer);
-    if (buffer.byteLength < 12) return originalBlob;
-
-    const riff = String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
-    const webp = String.fromCharCode(view.getUint8(8), view.getUint8(9), view.getUint8(10), view.getUint8(11));
-    if (riff !== "RIFF" || webp !== "WEBP") return originalBlob;
-
-    // 元WebPから画像チャンク（VP8 または VP8L）の位置とサイズを特定
-    let offset = 12;
-    let imageChunkType = "";
-    let imageChunkOffset = -1;
-    let imageChunkTotalSize = 0;
-    let hasAlpha = false;
-
-    while (offset < buffer.byteLength - 8) {
-      const chunkType = String.fromCharCode(
-        view.getUint8(offset),
-        view.getUint8(offset + 1),
-        view.getUint8(offset + 2),
-        view.getUint8(offset + 3)
-      );
-      const chunkSize = view.getUint32(offset + 4, true);
-      const paddedSize = chunkSize + (chunkSize % 2 === 1 ? 1 : 0);
-
-      if (chunkType === "VP8 " || chunkType === "VP8L") {
-        imageChunkType = chunkType;
-        imageChunkOffset = offset;
-        imageChunkTotalSize = 8 + paddedSize;
-        if (chunkType === "VP8L") hasAlpha = true;
-        break;
-      } else if (chunkType === "VP8X") {
-        // 既にVP8Xがある場合はスキップ
-        return originalBlob;
-      }
-      offset += 8 + paddedSize;
-    }
-
-    if (imageChunkOffset === -1) return originalBlob;
-
-    // ComfyUI が解釈できる形式の Exif UserComment を構築
-    const payload = {};
-    if (texts.prompt) {
-      try { payload.prompt = JSON.parse(texts.prompt); } catch (e) { payload.prompt = texts.prompt; }
-    }
-    if (texts.workflow) {
-      try { payload.workflow = JSON.parse(texts.workflow); } catch (e) { payload.workflow = texts.workflow; }
-    }
-    if (texts.parameters) payload.parameters = texts.parameters;
-
-    const payloadJsonStr = JSON.stringify(payload);
-    const commentBytes = new TextEncoder().encode(payloadJsonStr);
-
-    const userCommentHeader = new Uint8Array([0x55, 0x4E, 0x49, 0x43, 0x4F, 0x44, 0x45, 0x00]); // 'UNICODE\0'
-    const totalCommentDataLen = userCommentHeader.length + commentBytes.length;
-    const exifIfdOffset = 26;
-    const userCommentDataOffset = 44;
-
-    const exifPayloadSize = 6 + 8 + 2 + 12 + 4 + 2 + 12 + 4 + totalCommentDataLen;
-    const exifChunkDataSize = exifPayloadSize + (exifPayloadSize % 2 === 1 ? 1 : 0);
-    const exifData = new Uint8Array(exifChunkDataSize);
-    const eView = new DataView(exifData.buffer);
-
-    exifData.set([0x45, 0x78, 0x69, 0x66, 0x00, 0x00], 0); // 'Exif\0\0'
-    eView.setUint8(6, 0x49); eView.setUint8(7, 0x49); // 'II'
-    eView.setUint16(8, 42, true);
-    eView.setUint32(10, 8, true);
-
-    // IFD0
-    eView.setUint16(14, 1, true);
-    eView.setUint16(16, 0x8769, true);
-    eView.setUint16(18, 4, true);
-    eView.setUint32(20, 1, true);
-    eView.setUint32(24, exifIfdOffset, true);
-    eView.setUint32(28, 0, true);
-
-    // ExifIFD
-    eView.setUint16(32, 1, true);
-    eView.setUint16(34, 0x9286, true);
-    eView.setUint16(36, 7, true);
-    eView.setUint32(38, totalCommentDataLen, true);
-    eView.setUint32(42, userCommentDataOffset, true);
-    eView.setUint32(46, 0, true);
-
-    exifData.set(userCommentHeader, 50);
-    exifData.set(commentBytes, 58);
-
-    // WebP Extended Header (VP8X): 10 バイトデータ
-    // Flags (1B): Exifフラグ (0x08) | (hasAlpha ? 0x10 : 0)
-    // Reserved (3B): 00 00 00
-    // Canvas Width - 1 (24-bit LE, 3B)
-    // Canvas Height - 1 (24-bit LE, 3B)
-    const vp8xChunkSize = 8 + 10; // 18 bytes
-    const vp8xData = new Uint8Array(18);
-    const vpView = new DataView(vp8xData.buffer);
-    vp8xData.set([0x56, 0x50, 0x38, 0x58], 0); // 'VP8X'
-    vpView.setUint32(4, 10, true); // size = 10
-    vp8xData[8] = 0x08 | (hasAlpha ? 0x10 : 0); // Exif flag (+ Alpha if any)
-    vp8xData[9] = 0; vp8xData[10] = 0; vp8xData[11] = 0; // Reserved
-
-    const wMinus1 = Math.max(0, width - 1);
-    const hMinus1 = Math.max(0, height - 1);
-    vp8xData[12] = wMinus1 & 0xFF;
-    vp8xData[13] = (wMinus1 >> 8) & 0xFF;
-    vp8xData[14] = (wMinus1 >> 16) & 0xFF;
-    vp8xData[15] = hMinus1 & 0xFF;
-    vp8xData[16] = (hMinus1 >> 8) & 0xFF;
-    vp8xData[17] = (hMinus1 >> 16) & 0xFF;
-
-    // EXIF チャンクヘッダー
-    const exifChunkHeader = new Uint8Array(8);
-    exifChunkHeader.set([0x45, 0x58, 0x49, 0x46], 0); // 'EXIF'
-    new DataView(exifChunkHeader.buffer).setUint32(4, exifChunkDataSize, true);
-
-    // 全体組み立て: [RIFF] + [VP8X] + [画像データ(VP8/VP8L)] + [EXIF]
-    const imageBytes = new Uint8Array(buffer, imageChunkOffset, imageChunkTotalSize);
-    const totalNewSize = 12 + vp8xChunkSize + imageBytes.byteLength + 8 + exifChunkDataSize;
-    const finalBuffer = new Uint8Array(totalNewSize);
-    const fView = new DataView(finalBuffer.buffer);
-
-    finalBuffer.set([0x52, 0x49, 0x46, 0x46], 0); // 'RIFF'
-    fView.setUint32(4, totalNewSize - 8, true);
-    finalBuffer.set([0x57, 0x45, 0x42, 0x50], 8); // 'WEBP'
-
-    let cur = 12;
-    finalBuffer.set(vp8xData, cur);
-    cur += vp8xChunkSize;
-
-    finalBuffer.set(imageBytes, cur);
-    cur += imageBytes.byteLength;
-
-    finalBuffer.set(exifChunkHeader, cur);
-    cur += 8;
-
-    finalBuffer.set(exifData, cur);
-
-    const injectedBlob = new Blob([finalBuffer], { type: "image/webp" });
-
-    // 🛡️ ロードテスト・セーフガード: ブラウザで正常に描画できるか検証
-    const testUrl = URL.createObjectURL(injectedBlob);
-    try {
-      await new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(true);
-        img.onerror = () => reject(new Error("Decoded image broken"));
-        img.src = testUrl;
-      });
-      URL.revokeObjectURL(testUrl);
-      return injectedBlob; // 検証OK！
-    } catch (testErr) {
-      safeConsole.warn("Injected WebP verification failed, safely falling back to clean WebP:", testErr);
-      URL.revokeObjectURL(testUrl);
-      return originalBlob; // 壊れていた場合は元の正常なWebPを返す
-    }
-  } catch (err) {
-    safeConsole.warn("Failed to inject WebP metadata, fallback:", err);
-    return originalBlob;
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch (_) {
+    return null;
   }
 }
+
+async function readPngComfyTexts(bytes, view, texts) {
+  const decoder = new TextDecoder("utf-8");
+  let offset = 8;
+  while (offset + 12 <= bytes.length) {
+    const length = view.getUint32(offset);
+    const type = readAscii(bytes, offset + 4, 4);
+    if (type === "IEND") break;
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+    if (dataEnd > bytes.length) break;
+    if (type === "tEXt" || type === "iTXt" || type === "zTXt") {
+      const data = bytes.subarray(dataStart, dataEnd);
+      const nul = data.indexOf(0);
+      if (nul > 0) {
+        const key = decoder.decode(data.subarray(0, nul));
+        let body = null;
+        if (type === "tEXt") {
+          body = data.subarray(nul + 1);
+        } else if (type === "zTXt") {
+          body = await inflateBytes(data.subarray(nul + 2));
+        } else {
+          const compressed = data[nul + 1] === 1;
+          let p = nul + 3;
+          while (p < data.length && data[p] !== 0) p++;
+          p++;
+          while (p < data.length && data[p] !== 0) p++;
+          p++;
+          const rest = data.subarray(Math.min(p, data.length));
+          body = compressed ? await inflateBytes(rest) : rest;
+        }
+        if (body) putComfyText(texts, key, decoder.decode(body));
+      }
+    }
+    offset += length + 12;
+  }
+}
+
+function readWebpComfyTexts(bytes, view, texts) {
+  const decoder = new TextDecoder("utf-8");
+  let offset = 12;
+  while (offset + 8 <= bytes.length) {
+    const type = readAscii(bytes, offset, 4);
+    const size = view.getUint32(offset + 4, true);
+    if (type === "EXIF") {
+      let start = offset + 8;
+      let length = Math.min(size, bytes.length - start);
+      if (readAscii(bytes, start, 6) === "Exif\0\0") { start += 6; length -= 6; }
+      if (length < 8) return;
+      const exif = bytes.subarray(start, start + length);
+      const little = exif[0] === 0x49;
+      const dv = new DataView(exif.buffer, exif.byteOffset, exif.byteLength);
+      const u16 = o => dv.getUint16(o, little);
+      const u32 = o => dv.getUint32(o, little);
+      const ifd = u32(4);
+      if (ifd + 2 > exif.length) return;
+      const count = u16(ifd);
+      for (let i = 0; i < count; i++) {
+        const entry = ifd + 2 + i * 12;
+        if (entry + 12 > exif.length) break;
+        const entryType = u16(entry + 2);
+        const entryCount = u32(entry + 4);
+        if (entryType !== 2 || entryCount < 2) continue;
+        const valueStart = entryCount <= 4 ? entry + 8 : u32(entry + 8);
+        if (valueStart + entryCount > exif.length) continue;
+        const text = decoder.decode(exif.subarray(valueStart, valueStart + entryCount - 1));
+        const colon = text.indexOf(":");
+        if (colon > 0) putComfyText(texts, text.slice(0, colon), text.slice(colon + 1));
+      }
+      return;
+    }
+    offset += 8 + size + (size % 2);
+  }
+}
+
+// 元画像 (PNG / WebP) から ComfyUI・A1111 の生成情報テキストのみを抽出する。
+// 位置情報・撮影機材などの汎用 Exif は意図的に扱わない（プライバシー更地化を維持）。
+export async function extractComfyTexts(fileOrBuffer) {
+  const texts = {};
+  try {
+    const buffer = (fileOrBuffer instanceof ArrayBuffer) ? fileOrBuffer : await fileOrBuffer.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    const view = new DataView(buffer);
+    if (bytes.length >= 8 && view.getUint32(0) === 0x89504e47 && view.getUint32(4) === 0x0d0a1a0a) {
+      await readPngComfyTexts(bytes, view, texts);
+    } else if (bytes.length >= 12 && readAscii(bytes, 0, 4) === "RIFF" && readAscii(bytes, 8, 4) === "WEBP") {
+      readWebpComfyTexts(bytes, view, texts);
+    }
+  } catch (err) {
+    safeConsole.warn("Failed to extract generation metadata:", err);
+  }
+  return texts;
+}
+
+function buildComfyExifPayload(texts) {
+  const entries = [];
+  if (texts.parameters) entries.push({ tag: 0x010e, text: `parameters:${texts.parameters}` });
+  if (texts.workflow) entries.push({ tag: 0x010f, text: `workflow:${texts.workflow}` });
+  if (texts.prompt) entries.push({ tag: 0x0110, text: `prompt:${texts.prompt}` });
+  if (!entries.length) return null;
+
+  const encoder = new TextEncoder();
+  const encoded = entries.map(entry => {
+    const raw = encoder.encode(entry.text);
+    const bytes = new Uint8Array(raw.length + 1);
+    bytes.set(raw);
+    return { tag: entry.tag, bytes };
+  });
+  const dataStart = 8 + 2 + encoded.length * 12 + 4;
+  const dataSize = encoded.reduce((sum, item) => sum + item.bytes.length + (item.bytes.length % 2), 0);
+  const out = new Uint8Array(dataStart + dataSize);
+  const dv = new DataView(out.buffer);
+  out.set([0x49, 0x49, 0x2a, 0x00], 0);
+  dv.setUint32(4, 8, true);
+  dv.setUint16(8, encoded.length, true);
+  let cursor = dataStart;
+  encoded.forEach((item, index) => {
+    const entry = 10 + index * 12;
+    dv.setUint16(entry, item.tag, true);
+    dv.setUint16(entry + 2, 2, true);
+    dv.setUint32(entry + 4, item.bytes.length, true);
+    dv.setUint32(entry + 8, cursor, true);
+    out.set(item.bytes, cursor);
+    cursor += item.bytes.length + (item.bytes.length % 2);
+  });
+  return out;
+}
+
+// 変換後の WebP (RIFF) に VP8X + EXIF チャンクを付与する。失敗・検証不一致時は元の Blob を返す。
+export async function injectComfyMetadataIntoWebp(webpBlob, texts, width = 0, height = 0, { verify = true } = {}) {
+  const unchanged = { blob: webpBlob, injected: false };
+  const exif = buildComfyExifPayload(texts || {});
+  if (!exif) return unchanged;
+  try {
+    const buffer = await webpBlob.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    const view = new DataView(buffer);
+    if (bytes.length < 20 || readAscii(bytes, 0, 4) !== "RIFF" || readAscii(bytes, 8, 4) !== "WEBP") return unchanged;
+
+    const kept = [];
+    let flags = 0;
+    let canvasWidth = Number(width) || 0;
+    let canvasHeight = Number(height) || 0;
+    let hasImage = false;
+    let offset = 12;
+    while (offset + 8 <= bytes.length) {
+      const type = readAscii(bytes, offset, 4);
+      const size = view.getUint32(offset + 4, true);
+      if (offset + 8 + size > bytes.length) return unchanged;
+      if (type === "VP8X") {
+        flags = bytes[offset + 8];
+        if (!canvasWidth) canvasWidth = 1 + (bytes[offset + 12] | (bytes[offset + 13] << 8) | (bytes[offset + 14] << 16));
+        if (!canvasHeight) canvasHeight = 1 + (bytes[offset + 15] | (bytes[offset + 16] << 8) | (bytes[offset + 17] << 16));
+      } else if (type !== "EXIF") {
+        const chunk = new Uint8Array(8 + size + (size % 2));
+        chunk.set(bytes.subarray(offset, offset + 8 + size));
+        kept.push(chunk);
+        if (type === "ALPH" || type === "VP8L") flags |= 0x10;
+        if (type === "VP8 " || type === "VP8L") hasImage = true;
+      }
+      offset += 8 + size + (size % 2);
+    }
+    if (!hasImage || !canvasWidth || !canvasHeight) return unchanged;
+    flags |= WEBP_VP8X_FLAG_EXIF;
+
+    const vp8x = new Uint8Array(18);
+    const vdv = new DataView(vp8x.buffer);
+    vp8x.set([0x56, 0x50, 0x38, 0x58], 0);
+    vdv.setUint32(4, 10, true);
+    vp8x[8] = flags;
+    const w = canvasWidth - 1;
+    const h = canvasHeight - 1;
+    vp8x[12] = w & 0xff; vp8x[13] = (w >> 8) & 0xff; vp8x[14] = (w >> 16) & 0xff;
+    vp8x[15] = h & 0xff; vp8x[16] = (h >> 8) & 0xff; vp8x[17] = (h >> 16) & 0xff;
+
+    const exifChunk = new Uint8Array(8 + exif.length + (exif.length % 2));
+    exifChunk.set([0x45, 0x58, 0x49, 0x46], 0);
+    new DataView(exifChunk.buffer).setUint32(4, exif.length, true);
+    exifChunk.set(exif, 8);
+
+    const parts = [vp8x, ...kept, exifChunk];
+    const total = 12 + parts.reduce((sum, part) => sum + part.length, 0);
+    const out = new Uint8Array(total);
+    out.set([0x52, 0x49, 0x46, 0x46], 0);
+    new DataView(out.buffer).setUint32(4, total - 8, true);
+    out.set([0x57, 0x45, 0x42, 0x50], 8);
+    let cursor = 12;
+    for (const part of parts) { out.set(part, cursor); cursor += part.length; }
+
+    const injectedBlob = new Blob([out], { type: "image/webp" });
+    if (verify && typeof Image !== "undefined" && typeof URL !== "undefined" && URL.createObjectURL) {
+      const testUrl = URL.createObjectURL(injectedBlob);
+      try {
+        await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(true);
+          img.onerror = () => reject(new Error("Decoded image broken"));
+          img.src = testUrl;
+        });
+      } catch (testErr) {
+        safeConsole.warn("Injected WebP verification failed, falling back to clean WebP:", testErr);
+        return unchanged;
+      } finally {
+        URL.revokeObjectURL(testUrl);
+      }
+    }
+    return { blob: injectedBlob, injected: true };
+  } catch (err) {
+    safeConsole.warn("Failed to inject WebP metadata, fallback:", err);
+    return unchanged;
+  }
+}
+
+const WEBP_VP8X_FLAG_EXIF = 0x08;
 
 export async function detectComfyMetadata(file) {
   if (!file) return { hasWorkflow: false, hasPrompt: false, hasA1111: false, type: "none" };

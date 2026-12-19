@@ -78,6 +78,8 @@ const civitaiPromptsMap = {};
 
 // 設定要素
 const enableConvertCheck = document.querySelector("#enableConvertCheck");
+const keepWorkflowCheck = document.querySelector("#keepWorkflowCheck");
+const keepWorkflowArea = document.querySelector("#keepWorkflowArea");
 const enableRenameCheck = document.querySelector("#enableRenameCheck");
 const enableTtlCheck = document.querySelector("#enableTtlCheck");
 const tempTtlSelect = document.querySelector("#tempTtlSelect");
@@ -92,7 +94,7 @@ let lastUiConversionMode = "webp";
 let lastUiFilenamePolicy = "{random:6}";
 const enableZipCheck = document.querySelector("#enableZipCheck");
 const { createOutputName, truncateFilename } = createFilenameTools({ isConversionEnabled, getFilenamePolicy: () => canonicalFilenamePolicy(renamePattern?.value) });
-const { convertImage } = createImageConverter({ getConversionMode, isConversionEnabled, qualityRange, createOutputName });
+const { convertImage } = createImageConverter({ getConversionMode, isConversionEnabled, qualityRange, createOutputName, shouldKeepWorkflow: isKeepWorkflowEnabled });
 
 // アクションボタン
 const convertDownloadButton = document.querySelector("#convertDownloadButton");
@@ -2823,7 +2825,17 @@ function isFilenameChanged() {
   return canonicalFilenamePolicy(renamePattern?.value) !== "{original}";
 }
 
+function isKeepWorkflowEnabled() {
+  return localStorage.getItem("keepWorkflow") === "true" && isConversionEnabled() && getConversionMode() === "webp";
+}
+
 function syncConversionQuality() {
+  if (keepWorkflowCheck) {
+    const available = isConversionEnabled() && getConversionMode() === "webp";
+    keepWorkflowCheck.disabled = !available;
+    keepWorkflowCheck.checked = localStorage.getItem("keepWorkflow") === "true";
+    if (keepWorkflowArea) keepWorkflowArea.style.opacity = available ? "1" : "0.5";
+  }
   if (enableConvertCheck) enableConvertCheck.checked = isConversionEnabled();
   if (qualityRange) qualityRange.disabled = !isConversionEnabled();
   if (qualityOutput) qualityOutput.style.opacity = isConversionEnabled() ? "1" : "0.5";
@@ -2856,6 +2868,12 @@ enableZipCheck?.addEventListener("change", () => {
 qualityRange?.addEventListener("input", () => {
   if (qualityOutput) qualityOutput.textContent = qualityRange.value;
   localStorage.setItem("qualityRange", qualityRange.value);
+});
+
+keepWorkflowCheck?.addEventListener("change", () => {
+  localStorage.setItem("keepWorkflow", keepWorkflowCheck.checked ? "true" : "false");
+  invalidateConversionCache();
+  render();
 });
 
 enableConvertCheck?.addEventListener("change", () => {
@@ -3847,7 +3865,8 @@ function getCurrentConfigSignature() {
   const pattern = canonicalFilenamePolicy(renamePattern?.value);
   const fileSig = uploadState.getFiles().map(f => `${f.name}:${f.size}:${f.lastModified}`).join("|");
 
-  return `${format}_${format === "passthrough" ? "" : quality}_${pattern}_${fileSig}`;
+  const keepWf = isKeepWorkflowEnabled() ? "wf" : "";
+  return `${format}_${format === "passthrough" ? "" : quality}_${keepWf}_${pattern}_${fileSig}`;
 }
 
 function isConversionCacheValid() {
