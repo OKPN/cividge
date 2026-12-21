@@ -10,9 +10,9 @@ export const i18nDict = {
   <summary style="cursor: pointer; font-weight: 600; color: #38bdf8; font-size: 12px;">💡 ストレージの選択基準・運用のコツ（R2 vs Filebase vs Kubo）</summary>
   <div style="margin-top: 6px; font-size: 11.5px; line-height: 1.55; color: #cbd5e1;">
     <ul style="margin: 0; padding-left: 18px;">
-      <li><strong>Cloudflare R2</strong>: ダウンロード転送量（Egress）が<strong>完全無料・無制限</strong>。大量閲覧（バズ）や重い動画（最大80 MB）に最適。※クレカ必須、10GBを超えると自動従量課金（上限キャップ不可）のため不要ファイルは定期削除推奨。</li>
-      <li><strong>Filebase（IPFS）</strong>: クレカ不要で安全。画像（1〜2MB）を長期間安定配信するのに最適。※無料枠は容量5GB・転送月10GB（実質5GB目安）のため、重い動画やバズるファイルはR2かKubo併用を推奨。</li>
-      <li><strong>自宅 Kubo 連携</strong>: 20MB超の動画や人気ファイルは共有前にKuboへピン留め（Pin）すると、Filebase帯域消費が<strong>ゼロ</strong>になります（※初回のみ自宅の上り回線に少し注意）。</li>
+      <li><strong>Cloudflare R2</strong>: 転送量無料・無制限。<strong>動画・音声（最大 80 MB）</strong>や大量閲覧向け。※クレカ必須・10 GB 超で自動課金のため定期削除推奨。</li>
+      <li><strong>Filebase（IPFS）</strong>: クレカ不要。<strong>画像（1〜2 MB 程度）</strong>の安定配信向け。※動画・音声の配信や大量転送には不向き（容量 5 GB・転送目安 5 GB/月）。</li>
+      <li><strong>自宅 Kubo 連携</strong>: Filebase の帯域節約・バックアップ用。※自宅回線依存のため<strong>動画・音声の配信には不向き</strong>。</li>
     </ul>
   </div>
 </details>`,
@@ -289,9 +289,9 @@ export const i18nDict = {
           <summary style="cursor: pointer; font-weight: 600; color: #38bdf8; font-size: 12px;">💡 Storage Selection Guide & Operational Tips (R2 vs Filebase vs Kubo)</summary>
           <div style="margin-top: 6px; font-size: 11.5px; line-height: 1.55; color: #cbd5e1;">
             <ul style="margin: 0; padding-left: 18px;">
-              <li><strong>Cloudflare R2</strong>: Zero egress cost (100% free downloads). Best for viral traffic and heavy videos (up to 80 MB). *Credit card required; automatic pay-as-you-go above 10GB free tier (no cap mechanism).*</li>
-              <li><strong>Filebase (IPFS)</strong>: No credit card required. Best for standard images (1–2MB) and decentralized preservation. *Free tier includes 5GB storage & 10GB/month transfer.*</li>
-              <li><strong>Self-hosted Kubo Node</strong>: Pinning heavy videos (>20MB) to your Kubo node before sharing completely bypasses Filebase egress quotas via public gateways.</li>
+              <li><strong>Cloudflare R2</strong>: Free unlimited egress. Best for <strong>video/audio (up to 80 MB)</strong> and high traffic. *Credit card required; pay-as-you-go above 10 GB—delete unused files periodically.*</li>
+              <li><strong>Filebase (IPFS)</strong>: No credit card required. Best for <strong>images (1–2 MB)</strong>. *Not suited for video/audio delivery or heavy traffic (5 GB storage, ~5 GB/month transfer).*</li>
+              <li><strong>Self-hosted Kubo Node</strong>: For saving Filebase bandwidth and backups. *Depends on your home uplink; <strong>not suited for video/audio delivery</strong>.*</li>
             </ul>
           </div>
         </details>
