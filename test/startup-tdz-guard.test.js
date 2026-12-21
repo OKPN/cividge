@@ -5,18 +5,22 @@ import { readFileSync } from "node:fs";
 const appSource = readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const lines = appSource.split(/\r?\n/);
 
-// Extract all top-level `const { a, b } = ...` destructured names and their declaration line.
-function findTopLevelDestructuredConsts() {
+// Extract all top-level `const { a, b } = ...` destructured names AND `let/const fooApi = ...` bindings.
+function findTopLevelDeferredBindings() {
   const entries = [];
   for (let i = 0; i < lines.length; i += 1) {
-    const match = lines[i].match(/^const\s+\{([^}]+)\}\s*=/);
-    if (!match) continue;
-    const names = match[1]
-      .split(",")
-      .map((part) => part.trim().split(":")[0].trim())
-      .filter((name) => /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name));
-    for (const name of names) {
-      entries.push({ name, line: i + 1 });
+    const destruct = lines[i].match(/^const\s+\{([^}]+)\}\s*=/);
+    if (destruct) {
+      const names = destruct[1]
+        .split(",")
+        .map((part) => part.trim().split(":")[0].trim())
+        .filter((name) => /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name));
+      for (const name of names) entries.push({ name, line: i + 1 });
+      continue;
+    }
+    const apiVar = lines[i].match(/^(?:let|const)\s+([A-Za-z_$][A-Za-z0-9_$]*Api)\s*=/);
+    if (apiVar) {
+      entries.push({ name: apiVar[1], line: i + 1 });
     }
   }
   return entries;
@@ -64,7 +68,7 @@ test("startup calls do not invoke top-level destructured consts declared later (
     "fetchAndRenderR2Files",
     "fetchAndRenderCivitaiGallery",
   ];
-  const destructured = findTopLevelDestructuredConsts();
+  const destructured = findTopLevelDeferredBindings();
   const violations = [];
 
   for (const callName of startupCalls) {
@@ -81,10 +85,10 @@ test("startup calls do not invoke top-level destructured consts declared later (
 
       for (const entry of destructured) {
         if (entry.line <= callLine) continue;
-        const callRe = new RegExp(`\\b${entry.name}\\s*\\(`);
-        if (callRe.test(body)) {
+        const refRe = new RegExp(`\\b${entry.name}\\b`);
+        if (refRe.test(body)) {
           violations.push(
-            `${callName}() (line ${callLine}) -> ${fn}() calls ${entry.name}() declared later as const at line ${entry.line}`,
+            `${callName}() (line ${callLine}) -> ${fn}() references ${entry.name} declared later at line ${entry.line}`,
           );
         }
       }

@@ -1619,6 +1619,8 @@ function insertUrlToComposer(url) {
   return urlPaletteApi?.insertUrlToComposer(url);
 }
 
+let queueViewApi = null;
+
 // 起動時の初期ロード & ハッシュ同期チェック
 checkAndApplyHashSync();
 loadSettings();
@@ -2882,7 +2884,6 @@ function updateRenamePreview() {
 }
 
 // --- インプレース描画 (Unified File Card) ---
-let queueViewApi = null;
 function ensureQueueView() {
   if (!queueViewApi) {
     queueViewApi = createQueueView({
