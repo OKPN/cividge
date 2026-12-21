@@ -19,9 +19,6 @@ export function createManagedUi(deps) {
     r2NextPageBtn,
     r2PageInfo,
     r2PerPageSelect,
-    autoFifoCheck,
-    hiddenDriftNotice,
-    showHiddenDriftBtn,
     getShowHiddenDriftItems,
     // state bridge
     setShowHiddenDriftItems,

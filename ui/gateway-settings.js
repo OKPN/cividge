@@ -11,7 +11,6 @@ export function createGatewaySettings(deps) {
     getAppLanguage,
     hasAdminAccess,
     i18nDict,
-    ipfsGatewayEditor,
     publicGatewayAdd,
     publicGatewayList,
     publicGatewayLoad,
@@ -151,26 +150,6 @@ publicGatewaySave?.addEventListener("click", async () => {
     await showCustomAlert(error.message, "IPFS Public Gateway");
   }
 });
-
-// 🏠 Kubo Pin 同期タスク追跡 & せっかち防止（離脱・リロードガード）
-const activeKuboPins = new Set();
-
-window.addEventListener("beforeunload", (e) => {
-  if (activeKuboPins.size > 0) {
-    e.preventDefault();
-    e.returnValue = "🏠 Kubo への Pin 同期処理が実行中です。ページを離れる・更新すると同期や台帳反映が中断される可能性があります。";
-    return e.returnValue;
-  }
-});
-
-// [INV-CORE-001] [INV-CORE-003] 画面表示時に裏で全KuboアイテムのKVレコードをregisterKvCid()で
-// 自動上書き連打する自己修復コード（healKuboPinnedKvRecords）は書き込み枠（1日1,000回）破壊防止のため完全撤去。
-
-
-// 🚀 [INV-CORE-005] Local-First 台帳キャッシュ管理ヘルパー群
-// 操作（追加・削除・リネーム・設定変更）時に手元の台帳キャッシュと localStorage を即時差分更新し、
-// サーバーへの再フェッチ通信（kv.list / ListObjects）を完全ゼロ化する。
-
 
   return { updateGatewayDraft, renderGatewaySettings };
 }

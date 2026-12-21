@@ -848,6 +848,17 @@ const kuboPlacementApplication = createKuboPlacementApplication({
 let gatewayDraft = normalizeGatewaySettings({});
 let gatewayDraftSaved = false;
 
+// 🏠 Kubo Pin 同期タスク追跡 & せっかち防止（離脱・リロードガード）
+const activeKuboPins = new Set();
+
+window.addEventListener("beforeunload", (e) => {
+  if (activeKuboPins.size > 0) {
+    e.preventDefault();
+    e.returnValue = "🏠 Kubo への Pin 同期処理が実行中です。ページを離れる・更新すると同期や台帳反映が中断される可能性があります。";
+    return e.returnValue;
+  }
+});
+
 function ensureGatewaySettings() {
   if (!gatewaySettingsApi) {
     gatewaySettingsApi = createGatewaySettings({
@@ -859,7 +870,6 @@ function ensureGatewaySettings() {
       getAppLanguage,
       hasAdminAccess,
       i18nDict,
-      ipfsGatewayEditor,
       publicGatewayAdd,
       publicGatewayList,
       publicGatewayLoad,
@@ -3109,9 +3119,6 @@ function ensureManagedUi() {
       r2NextPageBtn,
       r2PageInfo,
       r2PerPageSelect,
-      autoFifoCheck,
-      hiddenDriftNotice,
-      showHiddenDriftBtn,
       getShowHiddenDriftItems: () => showHiddenDriftItems,
       setShowHiddenDriftItems: (v) => { showHiddenDriftItems = v; },
       HIDDEN_DRIFT_LINKS_KEY,
@@ -3362,6 +3369,7 @@ initManagedActions({
   deleteR2Hash,
   objectIdForManagedLink,
   kuboPlacementApplication,
+  activeKuboPins,
 });
 
 function updateSelectedR2ActionButtonsState() {
