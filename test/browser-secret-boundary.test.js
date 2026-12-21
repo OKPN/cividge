@@ -165,19 +165,23 @@ test("CSP and current markup have no inline executable script or credential-bear
 });
 
 test("onboarding unlocks Step 2 and restores tokens without sessionStorage dependency", () => {
-  const renderer = source.slice(source.indexOf("function renderStorageOnboardingCard()"), source.indexOf("async function fetchAndRenderR2Files"));
+  const onboardingSource = readFileSync(new URL("../ui/onboarding.js", import.meta.url), "utf8");
+  const renderer = onboardingSource.slice(onboardingSource.indexOf("export function renderStorageOnboardingCard(deps)")).replace(/^export /, "");
   let html = "";
   const inputs = {};
-  const context = {
+  const deps = {
     r2FileList: { set innerHTML(val) { html = val; }, addEventListener: () => {} },
-    document: { querySelector: sel => (inputs[sel] ??= { value: "", addEventListener: () => {} }) },
     managedController: { getActiveProvider: () => "r2" },
     getAppLanguage: () => "ja",
     getSelectedR2Domain: () => "https://media.example",
-    escapeHtml,
     filebaseBucket: null, filebaseApiKey: null, filebaseSecretKey: null,
     r2AccountId: null, r2BucketName: null, r2AccessKeyId: null, r2SecretAccessKey: null,
     kvWorkerUrl: null, adminApiToken: null,
+  };
+  const context = {
+    deps,
+    document: { querySelector: sel => (inputs[sel] ??= { value: "", addEventListener: () => {} }) },
+    escapeHtml,
     sessionStorage: { getItem: () => null }, // sessionStorage is empty (e.g. mobile tab reopened)
     localStorage: {
       getItem: key => {
@@ -187,7 +191,7 @@ test("onboarding unlocks Step 2 and restores tokens without sessionStorage depen
       },
     },
   };
-  runInNewContext(`${renderer}\nrenderStorageOnboardingCard();`, context);
+  runInNewContext(`${renderer}\nrenderStorageOnboardingCard(deps);`, context);
   // STEP 2 must NOT be disabled even when sessionStorage is empty
   assert.match(html, /<fieldset id="obStorageStep"\s+style=/);
   assert.doesNotMatch(html, /<fieldset id="obStorageStep"\s+disabled/);
