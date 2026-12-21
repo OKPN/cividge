@@ -29,6 +29,9 @@ export function createManagedUi(deps) {
     IPFS_AVAILABILITY,
     ipfsAvailabilityByCid,
     reloadR2FilesButton,
+    autoFifoCheckbox,
+    autoFifoLabel,
+    r2PaginationControls,
   } = deps;
   const driftUiState = { get show() { return getShowHiddenDriftItems(); }, set show(v) { setShowHiddenDriftItems(v); } };
 function getStorageListLabels() {

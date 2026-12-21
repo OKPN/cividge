@@ -860,6 +860,15 @@ function ensureGatewaySettings() {
       hasAdminAccess,
       i18nDict,
       ipfsGatewayEditor,
+      publicGatewayAdd,
+      publicGatewayList,
+      publicGatewayLoad,
+      publicGatewayMode,
+      publicGatewayRegion,
+      publicGatewaySave,
+      publicGatewaySelected,
+      publicGatewayStatus,
+      publicGatewayUrl,
     });
   }
   return gatewaySettingsApi;
@@ -2684,6 +2693,7 @@ function ensureQueueView() {
       renderCurrentStoragePage,
       setUiLock,
       updateRenamePreview,
+      copyAllPromptsBtn,
     });
   }
   return queueViewApi;
@@ -3108,6 +3118,9 @@ function ensureManagedUi() {
       IPFS_AVAILABILITY,
       ipfsAvailabilityByCid,
       reloadR2FilesButton,
+      autoFifoCheckbox,
+      autoFifoLabel,
+      r2PaginationControls,
     });
   }
   return managedUiApi;
@@ -3348,6 +3361,7 @@ initManagedActions({
   storeR2Hash,
   deleteR2Hash,
   objectIdForManagedLink,
+  kuboPlacementApplication,
 });
 
 function updateSelectedR2ActionButtonsState() {

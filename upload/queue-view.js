@@ -38,6 +38,7 @@ export function createQueueView(deps) {
     renderCurrentStoragePage,
     setUiLock,
     updateRenamePreview,
+    copyAllPromptsBtn,
   } = deps;
 
 function render() {

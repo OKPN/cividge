@@ -12,6 +12,15 @@ export function createGatewaySettings(deps) {
     hasAdminAccess,
     i18nDict,
     ipfsGatewayEditor,
+    publicGatewayAdd,
+    publicGatewayList,
+    publicGatewayLoad,
+    publicGatewayMode,
+    publicGatewayRegion,
+    publicGatewaySave,
+    publicGatewaySelected,
+    publicGatewayStatus,
+    publicGatewayUrl,
   } = deps;
   const gatewayState = {
     get draft() { return getGatewayDraft(); },

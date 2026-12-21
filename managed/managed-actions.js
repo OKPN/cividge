@@ -38,6 +38,7 @@ export function initManagedActions(deps) {
     storeR2Hash,
     deleteR2Hash,
     objectIdForManagedLink,
+    kuboPlacementApplication,
   } = deps;
 
 r2FileList?.addEventListener("click", async (e) => {
