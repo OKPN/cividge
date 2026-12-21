@@ -10,6 +10,7 @@ import {
 } from "./managed/managed-fetch.js";
 import { renderCurrentStoragePage as renderCurrentStoragePageImpl, auditDriftingFiles as auditDriftingFilesImpl } from "./managed/managed-render.js";
 import { initManagedActions } from "./managed/managed-actions.js";
+import { createManagedUi } from "./managed/managed-ui.js";
 import { createStorageCapacityExecution } from "./storage/capacity-execution.js";
 import { createFilebaseContent } from "./storage/filebase-content.js";
 import { createImageConverter } from "./upload/conversion.js";
@@ -29,11 +30,13 @@ import { createUploadDestinationGuard } from "./ui/upload-destination.js";
 import { createStorageConnections } from "./storage/connections.js";
 import { createProfileManager } from "./storage/profiles.js";
 import { initDomainManagement, verifyDomainCompatLayer } from "./storage/domains.js";
+import { createDomainHelpers } from "./storage/domain-helpers.js";
 import { buildAppExportPayload as buildAppExportPayloadImpl, applyAppImportPayload as applyAppImportPayloadImpl } from "./storage/settings-sync.js";
 import { i18nDict, localizeLifecycleError } from "./ui/i18n.js";
 import { insertFilenamePatternToken } from "./ui/filename-pattern-input.js";
 import { canUseCivitaiPostIntent, projectedFinalUploadMedia, detectCivitaiMediaExtension, projectCivitaiDirectUrl } from "./ui/civitai-capability.js";
 import { createCivitaiGallery } from "./ui/civitai-gallery.js";
+import { createGatewaySettings } from "./ui/gateway-settings.js";
 import { initUrlPalette, openCivitaiIntent } from "./ui/url-palette.js";
 import { copyToClipboard, showCustomConfirm, showCustomAlert } from "./ui/dialogs.js";
 import { initUploadApiSettings } from "./ui/upload-api-settings.js";
@@ -845,148 +848,28 @@ const kuboPlacementApplication = createKuboPlacementApplication({
 let gatewayDraft = normalizeGatewaySettings({});
 let gatewayDraftSaved = false;
 
+function ensureGatewaySettings() {
+  if (!gatewaySettingsApi) {
+    gatewaySettingsApi = createGatewaySettings({
+      getGatewayDraft: () => gatewayDraft,
+      setGatewayDraft: (v) => { gatewayDraft = v; },
+      getGatewayDraftSaved: () => gatewayDraftSaved,
+      setGatewayDraftSaved: (v) => { gatewayDraftSaved = v; },
+      gatewayConfigRequest,
+      getAppLanguage,
+      hasAdminAccess,
+      i18nDict,
+      ipfsGatewayEditor,
+    });
+  }
+  return gatewaySettingsApi;
+}
 function updateGatewayDraft(settings) {
-  gatewayDraft = normalizeGatewaySettings(settings);
-  gatewayDraftSaved = false;
-  renderGatewaySettings();
+  return ensureGatewaySettings().updateGatewayDraft(settings);
 }
-
 function renderGatewaySettings() {
-  if (!publicGatewayMode || !publicGatewaySelected || !publicGatewayList) return;
-  const settings = gatewayDraft;
-  const isEn = getAppLanguage() === "en";
-  const summary = document.querySelector("#publicGatewaySummary");
-  if (summary) summary.textContent = gatewayEditorSummary(settings, gatewayDraftSaved, getAppLanguage());
-  if (publicGatewayStatus) publicGatewayStatus.textContent = gatewayDraftSaved
-    ? (isEn ? "Worker setting loaded/saved. Changes may take time to reach all regions." : "Worker設定を読込・保存済み。全地域への反映には時間がかかる場合があります。")
-    : (isEn ? "Draft only. Save to apply to delivery." : "編集中。配信へ反映するには保存してください。");
-  publicGatewayMode.value = settings.mode;
-  const addingRegion = publicGatewayRegion.value || "global";
-  publicGatewayRegion.replaceChildren(...Object.keys(GATEWAY_REGION_LABELS).map(region =>
-    new Option(gatewayRegionLabel(region, getAppLanguage()), region)));
-  publicGatewayRegion.value = addingRegion;
-  publicGatewaySelected.replaceChildren();
-  for (const endpoint of settings.endpoints) {
-    const option = new Option(`${gatewayRegionLabel(endpoint.region, getAppLanguage())} · ${endpoint.url}${endpoint.enabled ? "" : " (off)"}`, endpoint.url);
-    option.disabled = !endpoint.enabled;
-    publicGatewaySelected.add(option);
-  }
-  publicGatewaySelected.value = settings.selectedUrl;
-  publicGatewaySelected.disabled = settings.mode !== "manual" || !settings.endpoints.some(item => item.enabled);
-
-  publicGatewayList.replaceChildren();
-  if (!settings.endpoints.length) {
-    const empty = document.createElement("span");
-    empty.textContent = isEn ? "No public Gateway is configured." : "公開Gatewayが設定されていません。";
-    publicGatewayList.append(empty);
-  }
-  for (const endpoint of settings.endpoints) {
-    const row = document.createElement("div");
-    row.style.cssText = "display:flex;align-items:center;gap:7px;flex-wrap:wrap";
-    const toggle = document.createElement("input");
-    toggle.type = "checkbox";
-    toggle.checked = endpoint.enabled;
-    toggle.setAttribute("aria-label", `${endpoint.url} enabled`);
-    toggle.addEventListener("change", () => {
-      const current = structuredClone(gatewayDraft);
-      const entry = current.endpoints.find(item => item.url === endpoint.url);
-      if (entry) entry.enabled = toggle.checked;
-      if (!current.endpoints.some(item => item.enabled && item.url === current.selectedUrl)) {
-        current.selectedUrl = current.endpoints.find(item => item.enabled)?.url || "";
-      }
-      updateGatewayDraft(current);
-    });
-    const label = document.createElement("span");
-    label.textContent = endpoint.url;
-    label.style.cssText = "overflow-wrap:anywhere;flex:1";
-    const regionSelect = document.createElement("select");
-    regionSelect.setAttribute("aria-label", `${endpoint.url} region`);
-    for (const region of Object.keys(GATEWAY_REGION_LABELS)) {
-      regionSelect.add(new Option(gatewayRegionLabel(region, getAppLanguage()), region));
-    }
-    regionSelect.value = endpoint.region;
-    regionSelect.addEventListener("change", () => {
-      const current = structuredClone(gatewayDraft);
-      current.endpoints.find(item => item.url === endpoint.url).region = regionSelect.value;
-      updateGatewayDraft(current);
-    });
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "ghost-button";
-    remove.textContent = isEn ? "Remove" : "削除";
-    remove.addEventListener("click", () => {
-      const current = structuredClone(gatewayDraft);
-      current.endpoints = current.endpoints.filter(item => item.url !== endpoint.url);
-      if (current.selectedUrl === endpoint.url) current.selectedUrl = current.endpoints.find(item => item.enabled)?.url || "";
-      updateGatewayDraft(current);
-    });
-    row.append(toggle, label, regionSelect, remove);
-    publicGatewayList.append(row);
-  }
+  return ensureGatewaySettings().renderGatewaySettings();
 }
-
-publicGatewayMode?.addEventListener("change", () => {
-  const settings = structuredClone(gatewayDraft);
-  settings.mode = publicGatewayMode.value;
-  if (settings.mode === "manual" && !settings.selectedUrl) settings.selectedUrl = settings.endpoints.find(item => item.enabled)?.url || "";
-  updateGatewayDraft(settings);
-});
-publicGatewaySelected?.addEventListener("change", () => {
-  const settings = structuredClone(gatewayDraft);
-  settings.selectedUrl = publicGatewaySelected.value;
-  updateGatewayDraft(settings);
-});
-publicGatewayAdd?.addEventListener("click", async () => {
-  try {
-    const endpoint = normalizeGatewayEndpoint(publicGatewayUrl.value, publicGatewayRegion.value);
-    const settings = structuredClone(gatewayDraft);
-    if (settings.endpoints.some(item => item.url === endpoint.url)) throw new Error("Gateway is already registered");
-    settings.endpoints.push(endpoint);
-    if (!settings.selectedUrl) settings.selectedUrl = endpoint.url;
-    updateGatewayDraft(settings);
-    publicGatewayUrl.value = "";
-  } catch (error) {
-    await showCustomAlert(error.message, "IPFS Public Gateway");
-  }
-});
-
-publicGatewayLoad?.addEventListener("click", async () => {
-  try {
-    gatewayDraft = normalizeGatewaySettings(await gatewayConfigRequest("GET"));
-    gatewayDraftSaved = true;
-    renderGatewaySettings();
-  } catch (error) {
-    await showCustomAlert(error.message, "IPFS Public Gateway");
-  }
-});
-publicGatewaySave?.addEventListener("click", async () => {
-  try {
-    gatewayDraft = normalizeGatewaySettings(await gatewayConfigRequest("PUT", gatewayDraft));
-    gatewayDraftSaved = true;
-    renderGatewaySettings();
-  } catch (error) {
-    await showCustomAlert(error.message, "IPFS Public Gateway");
-  }
-});
-
-// 🏠 Kubo Pin 同期タスク追跡 & せっかち防止（離脱・リロードガード）
-const activeKuboPins = new Set();
-
-window.addEventListener("beforeunload", (e) => {
-  if (activeKuboPins.size > 0) {
-    e.preventDefault();
-    e.returnValue = "🏠 Kubo への Pin 同期処理が実行中です。ページを離れる・更新すると同期や台帳反映が中断される可能性があります。";
-    return e.returnValue;
-  }
-});
-
-// [INV-CORE-001] [INV-CORE-003] 画面表示時に裏で全KuboアイテムのKVレコードをregisterKvCid()で
-// 自動上書き連打する自己修復コード（healKuboPinnedKvRecords）は書き込み枠（1日1,000回）破壊防止のため完全撤去。
-
-
-// 🚀 [INV-CORE-005] Local-First 台帳キャッシュ管理ヘルパー群
-// 操作（追加・削除・リネーム・設定変更）時に手元の台帳キャッシュと localStorage を即時差分更新し、
-// サーバーへの再フェッチ通信（kv.list / ListObjects）を完全ゼロ化する。
 
 function recalculateStorageUsage(provider) {
   const isFilebase = provider === "filebase";
@@ -1125,196 +1008,37 @@ const { getIpfsCidFromS3Response, calculateFilebaseCid, findFilebaseObjectByCid 
 
 const { calculateContentHash, getStoredR2Hash, storeR2Hash, deleteR2Hash, findR2ObjectByHash } = createR2Content({ getStoredIpfsCid, getManagedContents: () => managedController.getContents() || loadLedgerFromLocalStorage("r2") || [] });
 
-function normalizeHttpsOrigin(value) {
-  try {
-    const parsed = new URL((value || "").trim());
-    if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) return "";
-    if (parsed.pathname !== "/" || parsed.search || parsed.hash) return "";
-    return parsed.origin;
-  } catch {
-    return "";
-  }
-}
-
-function getPublicDeliveryBase(provider = managedController.getActiveProvider(), canonicalBase = "") {
-  const storageProvider = normalizeDeliveryProvider(provider);
-  const canonical = normalizeHttpsOrigin(canonicalBase || getSelectedR2Domain(storageProvider));
-  return canonical || (typeof window !== "undefined" ? window.location.origin.replace(/\/$/, "") : "");
-}
-
-function getPublicDeliveryUrl(name, provider = managedController.getActiveProvider(), canonicalBase = "") {
-  if (!name) return "";
-  const baseDomain = getPublicDeliveryBase(provider, canonicalBase);
-  return baseDomain ? `${baseDomain}/${encodeURIComponent(name)}` : "";
-}
-
-// CID は内部の配信解決用メタデータであり、共有・コピーする URL には含めない。
-// Filebase の静的互換レイヤーを有効にした場合だけ、公開側の origin を差し替える。
-function getSelectedDeliveryUrl(result) {
-  if (!result?.name) return "";
-  const provider = result?.uploadedProvider === "filebase" ? "filebase" : "r2";
-  return getPublicDeliveryUrl(result.name, provider);
-}
-
-// 🌐 各ファイルカード専用の固定配信ドメイン管理（プルダウン変更や他ファイル操作で絶対に釣られない完全独立）
-function getFileStoredDomain(itemKey, itemDisplayName, rawAllowedHost) {
-  // 1. rawKey に host:filename があればそのホストを絶対優先
-  if (itemKey && itemKey.indexOf(":") > 0 && !itemKey.startsWith("blob_")) {
-    const host = itemKey.split(":")[0].trim();
-    if (host) return host.startsWith("http") ? host : `https://${host}`;
-  }
-  // 2. メタデータの allowedHost / d があれば絶対優先
-  if (rawAllowedHost) {
-    const host = rawAllowedHost.split(",")[0].trim();
-    if (host) return host.startsWith("http") ? host : `https://${host}`;
-  }
-  // 3. ローカルに保存されている各カード固有キー（itemKey）の固定ドメイン
-  try {
-    const map = JSON.parse(localStorage.getItem("fileDomainMap") || "{}");
-    if (itemKey && map[itemKey]) return map[itemKey];
-  } catch (e) {}
-
-  // 4. メタデータも固有キーも存在しない未設定アイテムのみ、現在選択されている配信ドメインを適用
-  const current = getSelectedR2Domain();
-  if (current) {
-    return current;
-  }
-
-  return typeof window !== "undefined" ? window.location.origin : "";
-}
-
-function setFileStoredDomain(key, domain) {
-  if (!key || !domain) return;
-  try {
-    const map = JSON.parse(localStorage.getItem("fileDomainMap") || "{}");
-    map[key] = domain;
-    localStorage.setItem("fileDomainMap", JSON.stringify(map));
-  } catch (e) {}
-}
-
-// 🌐 各ファイルカード用の固定配信ドメインバッジ ＋ 別ドメイン追加（＋）ボタンHTML生成
-function createCardDomainBadgeHtml(currentUrl, extraClass = "") {
-  let currentDomain = "";
-  try {
-    currentDomain = new URL(currentUrl).hostname;
-  } catch (e) {
-    currentDomain = getSelectedR2Domain() ? new URL(getSelectedR2Domain()).hostname : "未設定";
-  }
-
-  let icon = "🌐 ";
-  if (currentDomain.includes(".pages.dev")) icon = "⚡ ";
-  else if (currentDomain.includes(".r2.dev")) icon = "📦 ";
-
-  let clean = currentDomain;
-  if (clean.length > 22) clean = clean.slice(0, 20) + "..";
-
-  return `
-    <div class="card-domain-badge-wrapper ${extraClass}" style="display: inline-flex; align-items: center; gap: 4px;">
-      <button type="button" class="card-domain-badge copy-card-url-btn" data-url="${escapeHtml(currentUrl)}" title="クリックして配信 URL をコピー：${escapeHtml(currentUrl)}" style="height: 28px; font-size: 11px; max-width: 150px; background: rgba(56, 189, 248, 0.12); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 4px; padding: 0 7px; display: inline-flex; align-items: center; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;" target="_blank" rel="noopener noreferrer" href="${escapeHtml(currentUrl)}">
-        ${icon}${escapeHtml(clean)}
-      </button>
-      <button type="button" class="ghost-button add-domain-alias-btn" title="このファイルの配信ドメインを増やして別カードを作成（同一CID）" style="height: 28px; width: 28px; min-width: 28px; padding: 0; font-size: 14px; font-weight: bold; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">＋</button>
-    </div>
-  `;
-}
-
-// ⏳ 各ファイルカード用の有効期限プルダウンHTML生成（初期状態: 0 = 削除しない）
-function createCardTtlSelectHtml(expiresAt = null, extraClass = "") {
-  const labels = getStorageListLabels();
-  const isEnglish = getAppLanguage() === "en";
-  // 現在の残り秒数を計算
-  let activeValue = "0";
-  if (expiresAt && Number(expiresAt) > Date.now()) {
-    const diffSec = Math.round((Number(expiresAt) - Date.now()) / 1000);
-    // 近いプリセットを特定、またはカスタム残時間として扱う
-    if (diffSec <= 3600) activeValue = "3600";
-    else if (diffSec <= 43200) activeValue = "43200";
-    else if (diffSec <= 86400) activeValue = "86400";
-    else if (diffSec <= 259200) activeValue = "259200";
-    else activeValue = "604800";
-  }
-
-  const options = [
-    { val: "0", label: labels.neverDelete },
-    { val: "3600", label: isEnglish ? "⏳ Delete after 1 hour" : "⏳ 1時間後に削除" },
-    { val: "43200", label: isEnglish ? "⏳ Delete after 12 hours" : "⏳ 12時間後に削除" },
-    { val: "86400", label: isEnglish ? "⏳ Delete after 24 hours" : "⏳ 24時間後に削除" },
-    { val: "259200", label: isEnglish ? "⏳ Delete after 3 days" : "⏳ 3日後に削除" },
-    { val: "604800", label: isEnglish ? "⏳ Delete after 7 days" : "⏳ 7日後に削除" },
-  ];
-
-  let optionsHtml = "";
-  options.forEach(opt => {
-    const isSelected = (opt.val === activeValue) ? "selected" : "";
-    optionsHtml += `<option value="${opt.val}" ${isSelected}>${opt.label}</option>`;
-  });
-
-  return `
-    <select class="card-ttl-switcher ${extraClass}" title="${isEnglish ? "Set automatic deletion time" : "ファイルの自動削除期限を設定・変更する"}" style="height: 28px; font-size: 11px; max-width: 135px; background: rgba(0,0,0,0.4); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 4px; padding: 0 4px; outline: none; cursor: pointer;">
-      ${optionsHtml}
-    </select>
-  `;
-}
-
-function renderR2DomainSelect() {
-  const r2Domains = getR2DomainList("r2");
-  const filebaseDomains = getR2DomainList("filebase");
-  const selectedR2Domain = getSelectedR2Domain("r2");
-  const selectedFilebaseDomain = getSelectedR2Domain("filebase");
-
-  const populateSelect = (selectElem, domains, selectedDomain, emptyText) => {
-    if (!selectElem) return;
-    selectElem.innerHTML = "";
-    if (domains.length === 0) {
-      const opt = document.createElement("option");
-      opt.value = "";
-      opt.textContent = emptyText;
-      selectElem.append(opt);
-      return;
-    }
-    domains.forEach(domain => {
-      const opt = document.createElement("option");
-      opt.value = domain;
-      let icon = "🌐 ";
-      if (domain.includes(".pages.dev")) {
-        icon = "⚡ ";
-      } else if (domain.includes(".r2.dev")) {
-        icon = "📦 ";
-      }
-      opt.textContent = `${icon}${domain}`;
-      if (domain === selectedDomain) opt.selected = true;
-      selectElem.append(opt);
+function ensureDomainHelpers() {
+  if (!domainHelpersApi) {
+    domainHelpersApi = createDomainHelpers({
+      managedController,
+      normalizeDeliveryProvider,
+      getR2DomainList,
+      getSelectedR2Domain,
+      getAppLanguage,
+      getStorageListLabels,
+      r2DomainSelect,
+      filebaseDomainSelect,
+      quickDomainSelect,
+      uploadProviderSelect,
+      r2DomainDeleteBtn,
+      filebaseDomainDeleteBtn,
+      updateR2CompatibilityUi,
+      updateFilebaseCompatibilityUi,
+      updateDomainCompatBadgeUi,
     });
-  };
-
-  const isEnglish = getAppLanguage() === "en";
-  populateSelect(r2DomainSelect, r2Domains, selectedR2Domain, isEnglish ? "-- No R2 delivery domain (add with ＋) --" : "-- R2 配信ドメインが未登録です (＋から追加) --");
-  populateSelect(filebaseDomainSelect, filebaseDomains, selectedFilebaseDomain, isEnglish ? "-- No Filebase delivery domain (add with ＋) --" : "-- Filebase 配信ドメインが未登録です (＋から追加) --");
-  const uploadProvider = uploadProviderSelect?.value || "r2";
-  if (quickDomainSelect) quickDomainSelect.disabled = false;
-  if (uploadProvider === "auto") {
-    const autoDomains = [...new Set([...r2Domains, ...filebaseDomains])];
-    const savedAuto = localStorage.getItem("autoSelectedDomain") || "";
-    const selectedAuto = autoDomains.includes(savedAuto)
-      ? savedAuto
-      : (selectedR2Domain || selectedFilebaseDomain || autoDomains[0] || "");
-    populateSelect(quickDomainSelect, autoDomains, selectedAuto,
-      isEnglish ? "-- Configure a delivery domain --" : "-- 配信ドメインを設定してください --");
-  } else {
-    populateSelect(quickDomainSelect, uploadProvider === "filebase" ? filebaseDomains : r2Domains,
-      uploadProvider === "filebase" ? selectedFilebaseDomain : selectedR2Domain,
-      isEnglish ? "-- Configure a delivery domain --" : "-- 配信ドメインを設定してください --");
   }
-
-  if (r2DomainDeleteBtn) {
-    r2DomainDeleteBtn.disabled = r2Domains.length === 0;
-  }
-  if (filebaseDomainDeleteBtn) filebaseDomainDeleteBtn.disabled = filebaseDomains.length === 0;
-  updateR2CompatibilityUi();
-  updateFilebaseCompatibilityUi();
-  updateDomainCompatBadgeUi("r2");
-  updateDomainCompatBadgeUi("filebase");
+  return domainHelpersApi;
 }
+function normalizeHttpsOrigin(value) { return ensureDomainHelpers().normalizeHttpsOrigin(value); }
+function getPublicDeliveryBase(provider = managedController.getActiveProvider(), canonicalBase = "") { return ensureDomainHelpers().getPublicDeliveryBase(provider, canonicalBase); }
+function getPublicDeliveryUrl(name, provider = managedController.getActiveProvider(), canonicalBase = "") { return ensureDomainHelpers().getPublicDeliveryUrl(name, provider, canonicalBase); }
+function getSelectedDeliveryUrl(result) { return ensureDomainHelpers().getSelectedDeliveryUrl(result); }
+function getFileStoredDomain(itemKey, itemDisplayName, rawAllowedHost) { return ensureDomainHelpers().getFileStoredDomain(itemKey, itemDisplayName, rawAllowedHost); }
+function setFileStoredDomain(key, domain) { return ensureDomainHelpers().setFileStoredDomain(key, domain); }
+function createCardDomainBadgeHtml(currentUrl, extraClass = "") { return ensureDomainHelpers().createCardDomainBadgeHtml(currentUrl, extraClass); }
+function createCardTtlSelectHtml(expiresAt = null, extraClass = "") { return ensureDomainHelpers().createCardTtlSelectHtml(expiresAt, extraClass); }
+function renderR2DomainSelect() { return ensureDomainHelpers().renderR2DomainSelect(); }
 
 function updateR2CompatibilityUi() {
   if (!r2CompatibilityStatus) return;
@@ -1659,6 +1383,10 @@ const requestUploadDestination = createUploadDestinationGuard({
     // Opening settings never resumes the upload automatically.
   },
 });
+
+let gatewaySettingsApi = null;
+let domainHelpersApi = null;
+let managedUiApi = null;
 
 // 起動時の初期ロード & ハッシュ同期チェック
 checkAndApplyHashSync();
@@ -3352,233 +3080,51 @@ convertDownloadButton?.addEventListener("click", async () => {
 });
 
 // --- R2 / Filebase ストレージ一覧 & タブ管理 ---
-function getStorageListLabels() {
-  if (getAppLanguage() !== "en") {
-    return {
-      all: "全", items: "件", updated: "更新日:", expires: "期限切れ", remaining: "残り",
-      day: "日", hour: "時間", minute: "分", protected: "パスワード保護", passphrase: "合言葉:",
-      filebaseStored: "☁️ Filebase: 保持中", filebaseRemoved: "☁️ Filebase: 未保持",
-      filebaseRemovedTooltip: "Filebase実体は削除（アンピン）済みです。再保管するには元ファイルを再アップロードしてください",
-      r2Stored: "⚡ R2: 保管中", r2StoredProtected: "⚡ R2: 保管中 (保護)", r2Removed: "⚡ R2: 未保持 (Kubo保全中)",
-      r2ProtectedTooltip: "自宅Kuboに保全されるまで、誤消去を防ぐためR2実体は削除できません",
-      kuboOff: "🏠 Kubo: 未設定", kuboStored: "🏠 Kubo: 保持中", kuboMissing: "🏠 Kubo: 未保持",
-      ipfsDrifting: "🌊 IPFS: 漂流中 (未確認)", ipfsDriftingAlive: "🌊 IPFS: Gateway応答あり", ipfsDriftingMiss: "⚠️ 確認できず", ipfsDriftingNotFound: "⚠️ 確認Gatewayで未発見", delete: "削除", rename: "ファイル名を変更",
-      nodeCheck: "🌐 ノード確認 ↗", workflow: "🧬 ワークフローあり", connectionError: "通信エラー:",
-      neverDelete: "⏳ 削除しない（無期限）", deleteAfter: "後に削除",
-    };
+function ensureManagedUi() {
+  if (!managedUiApi) {
+    managedUiApi = createManagedUi({
+      managedController,
+      getAppLanguage,
+      isValidIpfsCid,
+      recalculateStorageUsage,
+      renderR2DomainSelect,
+      syncStorageLimitControl,
+      renderCurrentStoragePage,
+      updateSelectedR2ActionButtonsState,
+      fetchAndRenderR2Files,
+      storageTabAll,
+      storageTabR2,
+      storageTabFilebase,
+      r2PrevPageBtn,
+      r2NextPageBtn,
+      r2PageInfo,
+      r2PerPageSelect,
+      autoFifoCheck,
+      hiddenDriftNotice,
+      showHiddenDriftBtn,
+      getShowHiddenDriftItems: () => showHiddenDriftItems,
+      setShowHiddenDriftItems: (v) => { showHiddenDriftItems = v; },
+      HIDDEN_DRIFT_LINKS_KEY,
+      IPFS_AVAILABILITY,
+      ipfsAvailabilityByCid,
+      reloadR2FilesButton,
+    });
   }
-  return {
-    all: "All", items: "items", updated: "Updated:", expires: "Expired", remaining: "Remaining",
-    day: "d", hour: "h", minute: "m", protected: "Password protected", passphrase: "Passphrase:",
-    filebaseStored: "☁️ Filebase: Stored", filebaseRemoved: "☁️ Filebase: Unpinned",
-    filebaseRemovedTooltip: "Object is unpinned from Filebase. Re-upload the original file to re-store.",
-    r2Stored: "⚡ R2: Stored", r2StoredProtected: "⚡ R2: Stored (Locked)", r2Removed: "⚡ R2: Unstored (On Kubo)",
-    r2ProtectedTooltip: "Cannot remove R2 object until it is pinned on your home Kubo node to prevent data loss.",
-    kuboOff: "🏠 Kubo: Disabled", kuboStored: "🏠 Kubo: Pinned", kuboMissing: "🏠 Kubo: Not pinned",
-    ipfsDrifting: "🌊 IPFS: Drifting (unchecked)", ipfsDriftingAlive: "🌊 IPFS: Gateway found content", ipfsDriftingMiss: "⚠️ Check unavailable", ipfsDriftingNotFound: "⚠️ Not found on checked gateways", delete: "Delete", rename: "Rename file",
-    nodeCheck: "🌐 Check nodes ↗", workflow: "🧬 Workflow found", connectionError: "Connection error:",
-    neverDelete: "⏳ Keep forever", deleteAfter: "delete after",
-  };
+  return managedUiApi;
 }
-
-function updateStorageTabsUi() {
-  if (storageTabR2 && storageTabFilebase) {
-    if (managedController.getView() === "filebase") {
-      storageTabFilebase.style.border = "1px solid #38bdf8";
-      storageTabFilebase.style.background = "rgba(56, 189, 248, 0.15)";
-      storageTabFilebase.style.color = "#38bdf8";
-      storageTabFilebase.style.fontWeight = "700";
-
-      storageTabR2.style.border = "1px solid var(--border)";
-      storageTabR2.style.background = "rgba(255, 255, 255, 0.04)";
-      storageTabR2.style.color = "var(--muted)";
-      storageTabR2.style.fontWeight = "600";
-
-    } else if (managedController.getView() === "r2") {
-      storageTabR2.style.border = "1px solid #f97316";
-      storageTabR2.style.background = "rgba(249, 115, 22, 0.15)";
-      storageTabR2.style.color = "#fb923c";
-      storageTabR2.style.fontWeight = "700";
-
-      storageTabFilebase.style.border = "1px solid var(--border)";
-      storageTabFilebase.style.background = "rgba(255, 255, 255, 0.04)";
-      storageTabFilebase.style.color = "var(--muted)";
-      storageTabFilebase.style.fontWeight = "600";
-
-    } else {
-      for (const button of [storageTabR2, storageTabFilebase]) {
-        button.style.border = "1px solid var(--border)";
-        button.style.background = "rgba(255, 255, 255, 0.04)";
-        button.style.color = "var(--muted)";
-        button.style.fontWeight = "600";
-      }
-    }
-  }
-  if (storageTabAll) {
-    storageTabAll.style.border = managedController.getView() === "all" ? "1px solid #a5b4fc" : "1px solid var(--border)";
-    storageTabAll.style.background = managedController.getView() === "all" ? "rgba(165,180,252,0.15)" : "rgba(255,255,255,0.04)";
-    storageTabAll.style.color = managedController.getView() === "all" ? "#c7d2fe" : "var(--muted)";
-  }
-  // Capacity and FIFO controls act on one provider, never on the All view.
-  const usage = document.querySelector("#storageUsage");
-  if (usage) usage.style.display = managedController.getView() === "all" ? "none" : "flex";
-  if (autoFifoLabel) autoFifoLabel.style.display = managedController.getView() === "all" ? "none" : "inline-flex";
-  const r2WarningBadge = document.querySelector("#r2BillingWarningBadge");
-  if (r2WarningBadge) {
-    r2WarningBadge.style.display = managedController.getView() !== "r2" ? "none" : "inline-flex";
-  }
-  syncAutoFifoControl();
-}
-
-function syncAutoFifoControl() {
-  if (!autoFifoCheckbox || !autoFifoLabel) return;
-  const isFilebase = managedController.getActiveProvider() === "filebase";
-  // Filebase/R2 共に互換と安全マージンのため既定ON（明示的に OFF にされた場合のみ false）。
-  const enabled = isFilebase
-    ? localStorage.getItem("autoFifo") !== "false"
-    : localStorage.getItem("r2AutoFifo") !== "false";
-  autoFifoCheckbox.checked = enabled;
-  const isEnglish = getAppLanguage() === "en";
-  const labelText = isFilebase
-    ? (isEnglish ? "📦 Filebase automatic capacity release (FIFO)" : "📦 Filebase 自動容量解放 (FIFO)")
-    : (isEnglish ? "📦 R2 automatic capacity release (FIFO)" : "📦 R2 自動容量解放 (FIFO)");
-  const titleText = isFilebase
-    ? (isEnglish ? "When Filebase nears its storage limit, unpin old objects to make space while keeping their URLs." : "Filebase の容量上限に近づいたとき、古い実体をアンピンして空きを確保します（URLは維持）")
-    : (isEnglish ? "When R2 nears its storage limit, delete old files to make space." : "R2 の容量上限に近づいたとき、古いファイルを削除して空きを確保します");
-  autoFifoLabel.title = titleText;
-  const text = autoFifoLabel.querySelector("span");
-  if (text) text.textContent = labelText;
-}
-
-// 📄 ストレージ一覧 ページネーション描画 & UI更新
-function updateStoragePaginationUI(totalItems) {
-  if (!r2PaginationControls || !r2PageInfo || !r2PrevPageBtn || !r2NextPageBtn) return;
-  const labels = getStorageListLabels();
-
-  if (managedController.getPerPage() <= 0) {
-    // 「すべて」表示
-    managedController.clampPage(totalItems);
-    r2PageInfo.textContent = getAppLanguage() === "en" ? `${labels.all} ${totalItems} ${labels.items}` : `${labels.all} ${totalItems} ${labels.items}`;
-    r2PrevPageBtn.disabled = true;
-    r2NextPageBtn.disabled = true;
-    return;
-  }
-
-  const totalPages = Math.max(1, Math.ceil(totalItems / managedController.getPerPage()));
-  managedController.clampPage(totalItems);
-
-  r2PageInfo.textContent = `${managedController.getPage()} / ${totalPages} (${totalItems}${getAppLanguage() === "en" ? ` ${labels.items}` : labels.items})`;
-  r2PrevPageBtn.disabled = managedController.getPage() <= 1;
-  r2NextPageBtn.disabled = managedController.getPage() >= totalPages;
-
-  if (r2PerPageSelect) {
-    r2PerPageSelect.value = String(managedController.getPerPage());
-  }
-}
-
-// ◀ 前へ
-r2PrevPageBtn?.addEventListener("click", () => {
-  if (managedController.getPage() > 1) {
-    managedController.previousPage();
-    renderCurrentStoragePage();
-  }
-});
-
-// ▶ 次へ
-r2NextPageBtn?.addEventListener("click", () => {
-  const visibleCount = getVisibleManagedContents().length;
-  const totalPages = Math.max(1, Math.ceil(visibleCount / (managedController.getPerPage() || 1)));
-  if (managedController.getPage() < totalPages) {
-    managedController.nextPage(visibleCount);
-    renderCurrentStoragePage();
-  }
-});
-
-// 表示件数変更
-r2PerPageSelect?.addEventListener("change", (e) => {
-  managedController.setPerPage(parseInt(e.target.value, 10));
-  localStorage.setItem("storagePerPage", String(managedController.getPerPage()));
-  renderCurrentStoragePage();
-});
-
-function getVisibleManagedContents() {
-  const rows = managedController.visible();
-  if (showHiddenDriftItems) return rows;
-  const hidden = getHiddenDriftLinks();
-  const driftKeys = new Set(classifyDriftCandidates(rows).map(getDriftLinkIdentity));
-  return rows.filter(item => !driftKeys.has(getDriftLinkIdentity(item)) || !hidden.has(getDriftLinkIdentity(item)));
-}
-
-function getDriftLinkIdentity(item) {
-  const cid = item?.cid || item?.contentCid || item?.metadata?.contentCid || item?.metadata?.c_cid || "";
-  const linkKey = item?.rawKey || item?.Key || "";
-  return isValidIpfsCid(cid) && linkKey ? `${cid}|${linkKey}` : "";
-}
-
-function getHiddenDriftLinks() {
-  try {
-    const value = JSON.parse(localStorage.getItem(HIDDEN_DRIFT_LINKS_KEY) || "[]");
-    return new Set(Array.isArray(value) ? value.filter(item => typeof item === "string") : []);
-  } catch { return new Set(); }
-}
-
-function saveHiddenDriftLinks(hidden) {
-  localStorage.setItem(HIDDEN_DRIFT_LINKS_KEY, JSON.stringify([...hidden]));
-}
-
-function isDriftCandidate(item) {
-  const identity = getDriftLinkIdentity(item);
-  return Boolean(identity) && classifyDriftCandidates(managedController.getContents())
-    .some(candidate => getDriftLinkIdentity(candidate) === identity);
-}
-
-function countHiddenDriftLinks() {
-  const hidden = getHiddenDriftLinks();
-  const current = new Set(classifyDriftCandidates(managedController.visible()).map(getDriftLinkIdentity));
-  return [...hidden].filter(key => current.has(key)).length;
-}
-
-function renderDriftAvailabilityBadge(item, labels, lang) {
-  const cid = item.cid || item.contentCid || item.metadata?.contentCid || item.metadata?.c_cid;
-  const status = ipfsAvailabilityByCid.get(cid);
-  const isMissing = status === IPFS_AVAILABILITY.NOT_FOUND;
-  const isFound = status === IPFS_AVAILABILITY.AVAILABLE;
-  const text = isMissing ? labels.ipfsDriftingNotFound : isFound ? labels.ipfsDriftingAlive
-    : status === IPFS_AVAILABILITY.UNAVAILABLE ? labels.ipfsDriftingMiss : labels.ipfsDrifting;
-  const color = isMissing ? "#f87171" : isFound ? "#38bdf8" : "#fbbf24";
-  const background = isMissing ? "rgba(239,68,68,.15)" : isFound ? "rgba(56,189,248,.15)" : "rgba(245,158,11,.15)";
-  const title = lang === "en"
-    ? "This is a gateway observation only; IPFS content may still exist elsewhere."
-    : "確認対象Gatewayでの観測です。IPFSネットワーク全体から消えたことを示すものではありません。";
-  return `<span class="drifting-availability-badge" data-cid="${escapeHtml(cid)}" title="${escapeHtml(title)}" style="font-size:10px;padding:2px 7px;border-radius:4px;background:${background};color:${color};border:1px solid ${color};font-weight:600;display:inline-flex;align-items:center;gap:3px;">${text}</span>`;
-}
-
-function selectManagedStorageView(view) {
-  managedController.selectView(view);
-  if (view !== "all") {
-    localStorage.setItem("activeStorageTab", view);
-    syncStorageLimitControl();
-    renderR2DomainSelect(view);
-  }
-  updateStorageTabsUi();
-  recalculateStorageUsage(managedController.getActiveProvider());
-  renderCurrentStoragePage();
-  updateSelectedR2ActionButtonsState();
-}
-
-storageTabAll?.addEventListener("click", () => selectManagedStorageView("all"));
-storageTabR2?.addEventListener("click", () => {
-  selectManagedStorageView("r2");
-});
-
-storageTabFilebase?.addEventListener("click", () => {
-  selectManagedStorageView("filebase");
-});
-
-reloadR2FilesButton?.addEventListener("click", () => {
-  managedController.resetPage();
-  fetchAndRenderR2Files({ forceRefresh: true, cleanupExpiredCivitaiTransfers: true });
-});
+function getStorageListLabels() { return ensureManagedUi().getStorageListLabels(); }
+function updateStorageTabsUi() { return ensureManagedUi().updateStorageTabsUi(); }
+function syncAutoFifoControl() { return ensureManagedUi().syncAutoFifoControl(); }
+function updateStoragePaginationUI(totalItems) { return ensureManagedUi().updateStoragePaginationUI(totalItems); }
+function getVisibleManagedContents() { return ensureManagedUi().getVisibleManagedContents(); }
+function getDriftLinkIdentity(item) { return ensureManagedUi().getDriftLinkIdentity(item); }
+function getHiddenDriftLinks() { return ensureManagedUi().getHiddenDriftLinks(); }
+function saveHiddenDriftLinks(hidden) { return ensureManagedUi().saveHiddenDriftLinks(hidden); }
+function isDriftCandidate(item) { return ensureManagedUi().isDriftCandidate(item); }
+function countHiddenDriftLinks() { return ensureManagedUi().countHiddenDriftLinks(); }
+function renderDriftAvailabilityBadge(item, labels, lang) { return ensureManagedUi().renderDriftAvailabilityBadge(item, labels, lang); }
+function selectManagedStorageView(view) { return ensureManagedUi().selectManagedStorageView(view); }
+ensureManagedUi();
 
 function renderStorageOnboardingCard() {
   return renderStorageOnboardingCardImpl({

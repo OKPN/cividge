@@ -44,5 +44,6 @@ test("Gateway accordion starts closed and has no open/close mutation wiring", ()
   assert.match(html, /<summary[^>]*>[\s\S]*?id="publicGatewaySummary"/);
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   assert.doesNotMatch(app, /publicGatewayAccordion/);
-  assert.match(app, /summary\.textContent = gatewayEditorSummary/);
+  const gatewaySettings = readFileSync(new URL("../ui/gateway-settings.js", import.meta.url), "utf8");
+  assert.match(gatewaySettings, /summary\.textContent = gatewayEditorSummary/);
 });

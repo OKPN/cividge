@@ -23,8 +23,9 @@ test("cached image rows use the original public URL without a managed refresh", 
 });
 
 test("tab and page projection paths do not start a network observation", () => {
-  const begin = source.indexOf("function selectManagedStorageView(view) {");
-  const end = source.indexOf('reloadR2FilesButton?.addEventListener("click"', begin);
+  const uiSource = readFileSync(new URL("../managed/managed-ui.js", import.meta.url), "utf8");
+  const begin = uiSource.indexOf("function selectManagedStorageView(view) {");
+  const end = uiSource.indexOf('reloadR2FilesButton?.addEventListener("click"', begin);
   assert.ok(begin > 0 && end > begin);
-  assert.doesNotMatch(source.slice(begin, end), /\bfetch\s*\(|\bfetchAndRenderR2Files\s*\(|\.send\s*\(/);
+  assert.doesNotMatch(uiSource.slice(begin, end), /\bfetch\s*\(|\bfetchAndRenderR2Files\s*\(|\.send\s*\(/);
 });
