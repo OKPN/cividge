@@ -49,15 +49,21 @@ export function createManagedController({ loadDisplayCache, loadLedgerFromLocalS
     return true;
   }
   function clear() { contents = []; refreshing = false; }
+  function sortByNewest(list) {
+    return list.sort((a, b) => new Date(b.LastModified || 0) - new Date(a.LastModified || 0));
+  }
+
   function seedLocalDisplay() {
-    if (contents.length === 0) contents = ["r2", "filebase"].flatMap(loadDisplayCache);
+    if (contents.length === 0) {
+      contents = sortByNewest(["r2", "filebase"].flatMap(loadDisplayCache));
+    }
     return contents;
   }
 
   function adoptObservation(groups, generation) {
     if (!isCurrentObservation(generation)) return false;
     refreshing = false;
-    contents = groups.flat().sort((a, b) => new Date(b.LastModified || 0) - new Date(a.LastModified || 0));
+    contents = sortByNewest(groups.flat());
     for (const provider of ["r2", "filebase"]) {
       saveLedgerToLocalStorage(provider, contents.filter(item => item.storageProvider === provider));
     }
@@ -99,6 +105,7 @@ export function createManagedController({ loadDisplayCache, loadLedgerFromLocalS
     if (item.entryKind === "local") setLocalEntryRetired(provider, item, false);
     if (!Array.isArray(contents)) contents = loadLedgerFromLocalStorage(provider) || [];
     upsertManagedEntry(contents, provider, item, targetKey);
+    sortByNewest(contents);
     saveLedgerToLocalStorage(provider, contents.filter(entry => entry.storageProvider === provider));
     return true;
   }

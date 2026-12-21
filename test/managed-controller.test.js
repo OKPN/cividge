@@ -135,3 +135,29 @@ test("startup and tab switches do not observe Filebase or KV", () => {
   assert.doesNotMatch(startup, /fetchKvFiles\s*\(|observeMissingFilebaseCids\s*\(|\.send\s*\(/);
 });
 
+test("seedLocalDisplay sorts cached R2 and Filebase rows newest-first", () => {
+  const caches = {
+    r2: [
+      { storageProvider: "r2", Key: "old-r2.mp4", LastModified: "2026-12-18T00:00:00.000Z" },
+      { storageProvider: "r2", Key: "older-r2.mp3", LastModified: "2026-12-16T00:00:00.000Z" },
+    ],
+    filebase: [
+      { storageProvider: "filebase", Key: "newest-fb.webp", LastModified: "2026-12-20T00:00:00.000Z" },
+      { storageProvider: "filebase", Key: "oldest-fb.webp", LastModified: "2026-12-11T00:00:00.000Z" },
+    ],
+  };
+  const managed = createManagedController({
+    loadDisplayCache: provider => caches[provider] || [],
+    loadLedgerFromLocalStorage: () => [],
+    saveLedgerToLocalStorage: () => {},
+    setLocalEntryRetired: () => {},
+  });
+  const seeded = managed.seedLocalDisplay();
+  assert.deepEqual(seeded.map(item => item.Key), [
+    "newest-fb.webp",
+    "old-r2.mp4",
+    "older-r2.mp3",
+    "oldest-fb.webp",
+  ]);
+});
+
