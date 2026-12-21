@@ -51,7 +51,8 @@ test("upload card predicts conversion output and uses actual result once produce
 
 test("upload and managed cards share one Civitai capability without separate format lists", () => {
   const source = readFileSync(new URL("../app.js", import.meta.url), "utf8") +
-    "\n" + readFileSync(new URL("../managed/managed-render.js", import.meta.url), "utf8");
+    "\n" + readFileSync(new URL("../managed/managed-render.js", import.meta.url), "utf8") +
+    "\n" + readFileSync(new URL("../upload/queue-view.js", import.meta.url), "utf8");
   assert.match(source, /canUseCivitaiPostIntent\(projectedFinalUploadMedia\(/);
   assert.match(source, /const canUseCivitai = canUseCivitaiPostIntent\(\{ name: itemDisplayName/);
   assert.doesNotMatch(source, /\["jpg", "jpeg", "png", "webp", "mp4", "webm"\]/);
