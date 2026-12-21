@@ -221,7 +221,7 @@ export function createStorageCapacityExecution({ getSetting, checkKuboOnline, ge
   async function ensureStorageCapacityR2(s3, bucketName, requiredBytes = 0) {
     if (getSetting("r2AutoFifo") === "false" || !s3 || !bucketName) return;
   
-    const limitMb = Number(getSetting("r2StorageLimit") || getSetting("storageLimit") || "5000");
+    const limitMb = Number(getSetting("r2StorageLimit") || "5000");
     const limitBytes = limitMb * 1024 * 1024;
     try {
       const contents = [];

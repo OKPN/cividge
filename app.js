@@ -760,7 +760,6 @@ function setSelectedR2Domain(domain, provider = managedController.getActiveProvi
   const storageProvider = normalizeDeliveryProvider(provider);
   const clean = (domain || "").trim().replace(/\/$/, "");
   localStorage.setItem(storageProvider === "filebase" ? "filebaseSelectedDomain" : "r2SelectedDomain", clean);
-  if (storageProvider === "r2") localStorage.setItem("r2PublicDomain", clean); // 後方互換
 }
 
 // 🌐 既存のURLのオリジン（ドメイン部分）を指定のドメインに差し替える
@@ -2052,15 +2051,8 @@ patternHelpers?.addEventListener("click", (event) => {
 });
 
 function getActiveStorageLimitGB() {
-  if (managedController.getActiveProvider() === "filebase") {
-    const savedGb = localStorage.getItem("filebaseStorageLimitGB");
-    if (savedGb) return Math.max(1, parseInt(savedGb, 10));
-    const savedMb = Number(localStorage.getItem("filebaseStorageLimit") || "5000");
-    return Math.max(1, Math.round(savedMb / 1024));
-  }
-  const savedGb = localStorage.getItem("r2StorageLimitGB");
-  if (savedGb) return Math.max(1, parseInt(savedGb, 10));
-  const savedMb = Number(localStorage.getItem("r2StorageLimit") || localStorage.getItem("storageLimit") || "5000");
+  const key = managedController.getActiveProvider() === "filebase" ? "filebaseStorageLimit" : "r2StorageLimit";
+  const savedMb = Number(localStorage.getItem(key) || "5000");
   return Math.max(1, Math.round(savedMb / 1024));
 }
 
@@ -2068,12 +2060,12 @@ function setActiveStorageLimitGB(val) {
   const gb = Math.max(1, parseInt(val, 10) || 5);
   const mb = gb * 1024;
   if (managedController.getActiveProvider() === "filebase") {
-    localStorage.setItem("filebaseStorageLimitGB", String(gb));
-    localStorage.setItem("filebaseStorageLimit", String(mb)); // FIFO処理用
+    localStorage.setItem("filebaseStorageLimit", String(mb));
+    localStorage.removeItem("filebaseStorageLimitGB");
   } else {
-    localStorage.setItem("r2StorageLimitGB", String(gb));
     localStorage.setItem("r2StorageLimit", String(mb));
-    localStorage.setItem("storageLimit", String(mb)); // 後方互換
+    localStorage.removeItem("r2StorageLimitGB");
+    localStorage.removeItem("storageLimit");
   }
 }
 
