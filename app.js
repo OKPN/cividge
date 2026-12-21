@@ -1594,6 +1594,24 @@ function checkAndApplyHashSync() {
   }
 }
 
+let domainManagementApi = null;
+function updateDomainCompatBadgeUi(provider) {
+  return domainManagementApi?.updateDomainCompatBadgeUi(provider);
+}
+
+let urlPaletteApi = null;
+function getPublicUrl(key) {
+  if (urlPaletteApi) return urlPaletteApi.getPublicUrl(key);
+  const domain = getSelectedR2Domain();
+  return domain ? `${domain.replace(/\/$/, "")}/${encodeURIComponent(key)}` : key;
+}
+function renderUrlPalette() {
+  return urlPaletteApi?.renderUrlPalette();
+}
+function insertUrlToComposer(url) {
+  return urlPaletteApi?.insertUrlToComposer(url);
+}
+
 // 起動時の初期ロード & ハッシュ同期チェック
 checkAndApplyHashSync();
 loadSettings();
@@ -1900,7 +1918,7 @@ uploadProviderSelect?.addEventListener("change", () => {
   render();
 });
 
-const { updateDomainCompatBadgeUi } = initDomainManagement({
+domainManagementApi = initDomainManagement({
   normalizeDeliveryProvider,
   getSelectedR2Domain,
   getR2DomainList,
@@ -1920,6 +1938,8 @@ const { updateDomainCompatBadgeUi } = initDomainManagement({
   r2DomainSelect, r2DomainAddBtn, r2DomainDeleteBtn, r2DomainAddForm, r2DomainNewInput, r2DomainNewSaveBtn, r2DomainNewCancelBtn, r2DomainTestBtn,
   filebaseDomainSelect, filebaseDomainAddBtn, filebaseDomainDeleteBtn, filebaseDomainAddForm, filebaseDomainNewInput, filebaseDomainNewSaveBtn, filebaseDomainNewCancelBtn, filebaseDomainTestBtn,
 });
+updateDomainCompatBadgeUi("r2");
+updateDomainCompatBadgeUi("filebase");
 
 cfSaveButton?.addEventListener("click", () => {
   saveR2SettingsAuto();
@@ -5782,7 +5802,7 @@ deleteSelectedR2FilesButton?.addEventListener("click", async () => {
 
 });
 
-const { getPublicUrl, renderUrlPalette, insertUrlToComposer } = initUrlPalette({
+urlPaletteApi = initUrlPalette({
   paletteList,
   composerTextarea,
   templateSelect,
@@ -5798,6 +5818,7 @@ const { getPublicUrl, renderUrlPalette, insertUrlToComposer } = initUrlPalette({
   getCivitaiPaletteFiles,
   getAppLanguage,
 });
+if (paletteFiles.length > 0) renderUrlPalette();
 civitaiGalleryList?.addEventListener("click", async (event) => {
   const target = event.target;
   const creatorTag = target.closest(".civitai-creator-tag");

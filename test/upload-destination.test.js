@@ -85,7 +85,7 @@ test("one upload CTA and one destination selector are independent of managed vie
   assert.equal((html.match(/id="uploadProviderSelect"/g) || []).length, 1);
   assert.doesNotMatch(html, /convertUploadR2Button|convertUploadFilebaseButton|quickFilebaseDomainSelect/);
   assert.doesNotMatch(app, /upload-r2-btn|upload-filebase-btn/);
-  const selection = app.slice(app.indexOf('uploadProviderSelect?.addEventListener("change"'), app.indexOf("const { updateDomainCompatBadgeUi } = initDomainManagement("));
+  const selection = app.slice(app.indexOf('uploadProviderSelect?.addEventListener("change"'), app.indexOf("domainManagementApi = initDomainManagement("));
   assert.doesNotMatch(selection, /fetchAndRender|setActiveProvider|handleDomainSelectionChange/);
   assert.ok(app.indexOf("let uploadUiLocked = false") < app.indexOf("\nupdateR2Status();"));
   const batch = app.slice(app.indexOf("async function handleBatchUpload("), app.indexOf('uploadButton?.addEventListener("click"'));
