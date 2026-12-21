@@ -5,61 +5,84 @@ import { readFileSync } from "node:fs";
 const appSource = readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const lines = appSource.split(/\r?\n/);
 
-// Extract all top-level `const { a, b } = ...` destructured names AND `let/const fooApi = ...` bindings.
-function findTopLevelDeferredBindings() {
-  const entries = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    const destruct = lines[i].match(/^const\s+\{([^}]+)\}\s*=/);
-    if (destruct) {
-      const names = destruct[1]
-        .split(",")
-        .map((part) => part.trim().split(":")[0].trim())
-        .filter((name) => /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name));
-      for (const name of names) entries.push({ name, line: i + 1 });
-      continue;
-    }
-    const apiVar = lines[i].match(/^(?:let|const)\s+([A-Za-z_$][A-Za-z0-9_$]*Api)\s*=/);
-    if (apiVar) {
-      entries.push({ name: apiVar[1], line: i + 1 });
-    }
-  }
-  return entries;
+function stripComments(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 }
 
-// Find all top-level startup function calls (e.g. `loadSettings();`) and their lines.
+// Collect ALL top-level `const` and `let` bindings and their 1-based declaration line.
+function findTopLevelBindings() {
+  const bindings = new Map();
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const destruct = line.match(/^(?:const|let)\s+\{([^}]+)\}\s*=/);
+    if (destruct) {
+      for (const part of destruct[1].split(",")) {
+        const target = part.includes(":") ? part.split(":")[1].trim() : part.trim();
+        const clean = target.split("=")[0].trim();
+        if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(clean)) {
+          bindings.set(clean, i + 1);
+        }
+      }
+      continue;
+    }
+    const plain = line.match(/^(?:const|let)\s+([A-Za-z_$][A-Za-z0-9_$]*)\b/);
+    if (plain) {
+      bindings.set(plain[1], i + 1);
+    }
+  }
+  return bindings;
+}
+
+// Collect ALL top-level function declarations with range, body, and local variable names.
+function findTopLevelFunctions() {
+  const funcs = new Map();
+  for (let i = 0; i < lines.length; i += 1) {
+    const match = lines[i].match(/^(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/);
+    if (!match) continue;
+    const name = match[1];
+    let depth = 0;
+    let started = false;
+    let end = i;
+    for (let j = i; j < lines.length; j += 1) {
+      for (const ch of lines[j]) {
+        if (ch === "{") { depth += 1; started = true; }
+        else if (ch === "}") { depth -= 1; }
+      }
+      if (started && depth === 0) { end = j; break; }
+    }
+    const body = lines.slice(i, end + 1).join("\n");
+    const locals = new Set();
+    for (const lm of body.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\b/g)) {
+      locals.add(lm[1]);
+    }
+    for (const dm of body.matchAll(/\b(?:const|let|var)\s+\{([^}]+)\}\s*=/g)) {
+      for (const part of dm[1].split(",")) {
+        const target = part.includes(":") ? part.split(":")[1].trim() : part.trim();
+        const clean = target.split("=")[0].trim();
+        if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(clean)) locals.add(clean);
+      }
+    }
+    const paramMatch = lines[i].match(/\(([^)]*)\)/);
+    if (paramMatch) {
+      for (const pm of paramMatch[1].matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\b/g)) {
+        locals.add(pm[1]);
+      }
+    }
+    funcs.set(name, { start: i + 1, end: end + 1, body, stripped: stripComments(body), locals });
+  }
+  return funcs;
+}
+
+const topLevelBindings = findTopLevelBindings();
+const topLevelFunctions = findTopLevelFunctions();
+
 function findStartupCallLine(name) {
   const re = new RegExp(`^${name}\\(`);
   const idx = lines.findIndex((line) => re.test(line));
   return idx === -1 ? -1 : idx + 1;
 }
 
-// Collect the body of a top-level function declaration in app.js (cached).
-const functionBodyCache = new Map();
-function getFunctionBody(name) {
-  if (functionBodyCache.has(name)) return functionBodyCache.get(name);
-  const start = lines.findIndex((line) => new RegExp(`^(?:async\\s+)?function\\s+${name}\\(`).test(line));
-  if (start === -1) {
-    functionBodyCache.set(name, "");
-    return "";
-  }
-  let depth = 0;
-  let started = false;
-  const out = [];
-  for (let i = start; i < lines.length; i += 1) {
-    const line = lines[i];
-    out.push(line);
-    for (const ch of line) {
-      if (ch === "{") { depth += 1; started = true; }
-      else if (ch === "}") { depth -= 1; }
-    }
-    if (started && depth === 0) break;
-  }
-  const body = out.join("\n");
-  functionBodyCache.set(name, body);
-  return body;
-}
-
-test("startup calls do not invoke top-level destructured consts declared later (no TDZ crash)", () => {
+test("startup calls do not reference any top-level const/let declared later (no TDZ crash)", () => {
   const startupCalls = [
     "checkAndApplyHashSync",
     "loadSettings",
@@ -67,37 +90,36 @@ test("startup calls do not invoke top-level destructured consts declared later (
     "updateR2Status",
     "fetchAndRenderR2Files",
     "fetchAndRenderCivitaiGallery",
+    "ensureQueueView",
   ];
-  const destructured = findTopLevelDeferredBindings();
   const violations = [];
 
   for (const callName of startupCalls) {
     const callLine = findStartupCallLine(callName);
     assert.ok(callLine > 0, `expected top-level startup call ${callName}() in app.js`);
 
-    // BFS through functions called by this startup function (defined in app.js).
     const visited = new Set([callName]);
     const queue = [callName];
     while (queue.length > 0) {
       const fn = queue.shift();
-      const body = getFunctionBody(fn);
-      if (!body) continue;
+      const info = topLevelFunctions.get(fn);
+      if (!info) continue;
 
-      for (const entry of destructured) {
-        if (entry.line <= callLine) continue;
-        const refRe = new RegExp(`\\b${entry.name}\\b`);
-        if (refRe.test(body)) {
+      for (const [name, declLine] of topLevelBindings.entries()) {
+        if (declLine <= callLine || info.locals.has(name)) continue;
+        const refRe = new RegExp(`(?<![.\\w$])${name}(?![\\w$])`);
+        if (refRe.test(info.stripped)) {
           violations.push(
-            `${callName}() (line ${callLine}) -> ${fn}() references ${entry.name} declared later at line ${entry.line}`,
+            `${callName}() (line ${callLine}) -> ${fn}() references '${name}' declared later at line ${declLine}`,
           );
         }
       }
 
-      const calleeRe = /\b([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/g;
+      const calleeRe = /(?<![.\w$])([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/g;
       let match;
-      while ((match = calleeRe.exec(body)) !== null) {
+      while ((match = calleeRe.exec(info.stripped)) !== null) {
         const callee = match[1];
-        if (!visited.has(callee) && getFunctionBody(callee)) {
+        if (topLevelFunctions.has(callee) && !visited.has(callee)) {
           visited.add(callee);
           queue.push(callee);
         }
@@ -106,6 +128,28 @@ test("startup calls do not invoke top-level destructured consts declared later (
   }
 
   assert.deepEqual(violations, [], `TDZ startup risk detected:\n${violations.join("\n")}`);
+});
+
+test("top-level statements outside functions do not reference later const/let bindings", () => {
+  const inFunc = new Set();
+  for (const info of topLevelFunctions.values()) {
+    for (let l = info.start; l <= info.end; l += 1) inFunc.add(l);
+  }
+  const violations = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const lineNo = i + 1;
+    if (inFunc.has(lineNo)) continue;
+    const line = stripComments(lines[i]);
+    if (!line.trim() || line.startsWith("import ")) continue;
+
+    for (const [name, declLine] of topLevelBindings.entries()) {
+      if (declLine <= lineNo) continue;
+      if (new RegExp(`(?<![.\\w$])${name}(?![\\w$])`).test(line)) {
+        violations.push(`line ${lineNo} references '${name}' declared later at line ${declLine}: ${lines[i].trim()}`);
+      }
+    }
+  }
+  assert.deepEqual(violations, [], `Top-level TDZ reference detected:\n${violations.join("\n")}`);
 });
 
 test("app.js preserves hoisted wrappers for extracted domain and URL palette APIs", () => {

@@ -1621,6 +1621,45 @@ function insertUrlToComposer(url) {
 
 let queueViewApi = null;
 
+const requestUploadDestination = createUploadDestinationGuard({
+  getDomain: getSelectedR2Domain, getDomains: getR2DomainList,
+  isConfigured: provider => {
+    try { return (provider === "filebase" ? isFilebaseConfigured() : isR2Configured()) && Boolean(getS3Client(provider)); }
+    catch (_) { return false; }
+  },
+  // Existing standalone/direct-origin operation remains valid. Managed Pages
+  // relays must prove their own canonical relay identity before any upload.
+  requiresRelay: domain => hasAdminAccess() && new URL(domain).hostname.endsWith(".pages.dev"),
+  verifyRelay: verifyDomainCompatLayer,
+  onIssue: async (provider, issue) => {
+    const english = getAppLanguage() === "en";
+    const name = provider === "filebase" ? "Filebase" : "R2";
+    const messages = english ? {
+      storage: `Complete the ${name} connection settings before uploading.`,
+      domain: `Select or register a valid ${name} delivery domain before uploading.`,
+      relay: "The selected delivery domain could not be verified. Check its redirect and Worker allowlist, then run the connection test.",
+    } : {
+      storage: `${name}の接続設定を先に完了してください。`,
+      domain: `${name}の配信ドメインを選択・登録してください。`,
+      relay: "選択した配信ドメインへの接続を確認できませんでした。リダイレクトとWorkerの許可設定を確認し、接続テストを行ってください。",
+    };
+    const open = await showCustomConfirm(messages[issue], english ? "Upload settings required" : "アップロード設定が必要です",
+      english ? "Open settings" : "設定を開く", english ? "Cancel" : "キャンセル");
+    if (!open) return;
+    const accordionId = provider === "filebase" ? "filebaseSettingsAccordion" : "r2SettingsAccordion";
+    openSettingsDrawer(accordionId);
+    const accordion = document.getElementById(accordionId);
+    if (!accordion) return;
+    for (let node = accordion; node; node = node.parentElement) if (node.tagName === "DETAILS") node.open = true;
+    accordion.scrollIntoView({ behavior: "smooth", block: "center" });
+    const field = document.getElementById(issue === "storage"
+      ? (provider === "filebase" ? "filebaseBucket" : "r2AccountId")
+      : (provider === "filebase" ? "filebaseDomainSelect" : "r2DomainSelect"));
+    field?.focus({ preventScroll: true });
+    // Opening settings never resumes the upload automatically.
+  },
+});
+
 // 起動時の初期ロード & ハッシュ同期チェック
 checkAndApplyHashSync();
 loadSettings();
@@ -3186,45 +3225,6 @@ async function uploadImage(result, targetProvider = "r2", customPassword = null,
 }
 
 // --- 一括アップロード共通処理 ---
-const requestUploadDestination = createUploadDestinationGuard({
-  getDomain: getSelectedR2Domain, getDomains: getR2DomainList,
-  isConfigured: provider => {
-    try { return (provider === "filebase" ? isFilebaseConfigured() : isR2Configured()) && Boolean(getS3Client(provider)); }
-    catch (_) { return false; }
-  },
-  // Existing standalone/direct-origin operation remains valid. Managed Pages
-  // relays must prove their own canonical relay identity before any upload.
-  requiresRelay: domain => hasAdminAccess() && new URL(domain).hostname.endsWith(".pages.dev"),
-  verifyRelay: verifyDomainCompatLayer,
-  onIssue: async (provider, issue) => {
-    const english = getAppLanguage() === "en";
-    const name = provider === "filebase" ? "Filebase" : "R2";
-    const messages = english ? {
-      storage: `Complete the ${name} connection settings before uploading.`,
-      domain: `Select or register a valid ${name} delivery domain before uploading.`,
-      relay: "The selected delivery domain could not be verified. Check its redirect and Worker allowlist, then run the connection test.",
-    } : {
-      storage: `${name}の接続設定を先に完了してください。`,
-      domain: `${name}の配信ドメインを選択・登録してください。`,
-      relay: "選択した配信ドメインへの接続を確認できませんでした。リダイレクトとWorkerの許可設定を確認し、接続テストを行ってください。",
-    };
-    const open = await showCustomConfirm(messages[issue], english ? "Upload settings required" : "アップロード設定が必要です",
-      english ? "Open settings" : "設定を開く", english ? "Cancel" : "キャンセル");
-    if (!open) return;
-    const accordionId = provider === "filebase" ? "filebaseSettingsAccordion" : "r2SettingsAccordion";
-    openSettingsDrawer(accordionId);
-    const accordion = document.getElementById(accordionId);
-    if (!accordion) return;
-    for (let node = accordion; node; node = node.parentElement) if (node.tagName === "DETAILS") node.open = true;
-    accordion.scrollIntoView({ behavior: "smooth", block: "center" });
-    const field = document.getElementById(issue === "storage"
-      ? (provider === "filebase" ? "filebaseBucket" : "r2AccountId")
-      : (provider === "filebase" ? "filebaseDomainSelect" : "r2DomainSelect"));
-    field?.focus({ preventScroll: true });
-    // Opening settings never resumes the upload automatically.
-  },
-});
-
 function resolveAutoUploadProvider(fileOrResult) {
   const mime = String(fileOrResult?.type || fileOrResult?.blob?.type || "").toLowerCase();
   const name = String(fileOrResult?.name || "");
