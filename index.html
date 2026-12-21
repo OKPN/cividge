@@ -186,10 +186,10 @@
                 <label class="field" style="margin: 0;">
                   <span data-i18n="cachePolicyLabel">エッジキャッシュポリシー</span>
                   <select id="uploadCachePolicySelect" style="height: 36px; font-size: 12px;">
-                    <option value="BOARD" selected data-i18n="cachePolicyBoard">掲示板・一時共有（エッジ 1時間〜1日）</option>
-                    <option value="PUBLISHED" data-i18n="cachePolicyPublished">ブログ・記録（エッジ最大 7日）</option>
+                    <option value="BOARD" selected data-i18n="cachePolicyBoard">掲示板・一時共有（1時間〜1日）</option>
+                    <option value="PUBLISHED" data-i18n="cachePolicyPublished">ブログ・記録（最大 7日）</option>
                   </select>
-                  <small data-i18n="cachePolicyHint">削除後に画像が残りやすいかどうかの切替です。ブラウザ側はどちらも短め（1時間〜1日）のままです。</small>
+                  <small data-i18n="cachePolicyHint">エッジにファイルが残りやすいかどうかの切り替えです。長いとオリジンへのアクセスを減らせますが、削除への反応がやや悪くなります。</small>
                 </label>
 
                 <details style="margin: auto 0 0; padding: 6px 8px; border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 6px; color: var(--muted); font-size: 10px; line-height: 1.4;">
