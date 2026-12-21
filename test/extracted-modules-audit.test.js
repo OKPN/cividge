@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const EXTRACTED_MODULES = [
+  "api/kv-operations.js",
   "ui/gateway-settings.js",
   "storage/domain-helpers.js",
   "managed/managed-ui.js",
