@@ -45,8 +45,9 @@ test("actual managed renderer escapes malicious filename and keeps metadata iner
     KUBO_PLACEMENT_STATE: {}, checkRemoteFileWf: () => false, updateSelectedR2ActionButtonsState() {},
     escapeHtml, formatBytes: () => "1 B",
   };
-  const renderer = source.slice(source.indexOf("function renderCurrentStoragePage()"), source.indexOf("// --- 🌊 IPFS漂流ファイル"));
-  runInNewContext(`${renderer}\nrenderCurrentStoragePage();`, context);
+  const renderSource = readFileSync(new URL("../managed/managed-render.js", import.meta.url), "utf8");
+  const renderer = renderSource.slice(renderSource.indexOf("export function renderCurrentStoragePage(deps)"), renderSource.indexOf("// --- 🌊 IPFS漂流ファイル")).replace(/^export /, "");
+  runInNewContext(`${renderer}\nrenderCurrentStoragePage(deps);`, { deps: context });
   assert.equal(cards.length, 1);
   assert.ok(cards[0].innerHTML.includes(escapeHtml(filename)));
   assert.ok(!cards[0].innerHTML.includes(filename));

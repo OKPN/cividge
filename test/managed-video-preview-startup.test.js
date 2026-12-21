@@ -119,7 +119,8 @@ test("startup and explicit Refresh converge on the same managed video presenter"
   assert.ok(cacheInitialization > 0 && cacheInitialization < startupInvocation,
     "startup cached-row rendering must not read videoPreviewCache in its temporal dead zone");
   const startup = source.slice(source.indexOf("async function fetchAndRenderR2Files("), source.indexOf("async function fetchManagedProviderContents("));
-  const renderer = source.slice(source.indexOf("function renderCurrentStoragePage()"), source.indexOf("// --- 🌊 IPFS漂流ファイル"));
+  const renderSource = readFileSync(new URL("../managed/managed-render.js", import.meta.url), "utf8");
+  const renderer = renderSource.slice(renderSource.indexOf("export function renderCurrentStoragePage(deps)"), renderSource.indexOf("// --- 🌊 IPFS漂流ファイル"));
   assert.match(startup, /seedLocalDisplay\(\)/);
   assert.match(startup, /if \(!forceRefresh\)\s*\{\s*renderCurrentStoragePage\(\)/);
   assert.match(startup, /adoptObservation\(groups, fetchGeneration\)/);

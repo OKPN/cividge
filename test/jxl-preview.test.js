@@ -68,8 +68,8 @@ test("detached or reused image cannot receive a stale decoded preview", async ()
 });
 
 test("managed JXL preview uses shared presentation fallback, not new persistence or authority", () => {
-  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(app, /if \(image && ext === "jxl"\) attachJxlPreviewFallback/);
+  const render = readFileSync(new URL("../managed/managed-render.js", import.meta.url), "utf8");
+  assert.match(render, /if \(image && ext === "jxl"\) attachJxlPreviewFallback/);
   const decoder = readFileSync(new URL("../media/jxl-preview-decoder.js", import.meta.url), "utf8");
   assert.match(decoder, /@jsquash\/jxl\/decode.js/);
   assert.doesNotMatch(decoder, /localStorage|indexedDB|\/api\/|LinkBinding|registerKv/);
