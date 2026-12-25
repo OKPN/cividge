@@ -1,3 +1,6 @@
+# wrangler.toml.example
+# Copy this file to wrangler.toml and set your own Worker URL.
+
 name = "cividge"
 compatibility_date = "2026-09-01"
 pages_build_output_dir = "dist"
@@ -5,4 +8,4 @@ pages_build_output_dir = "dist"
 [vars]
 # Pages compatibility proxy for /api/upload. The Pages Function never writes
 # Links; it forwards the upload capability to this canonical Worker.
-CIVIDGE_KV_WORKER_URL = "https://cividge-kv-worker.okpn.workers.dev"
+CIVIDGE_KV_WORKER_URL = "https://your-worker.your-subdomain.workers.dev"

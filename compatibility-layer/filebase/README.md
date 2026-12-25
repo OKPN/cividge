@@ -17,20 +17,20 @@ video; do not apply a blanket query-stripping rule to this route.
    Filebase compatibility/delivery Worker. Do not add a trailing slash. The
    worker must be configured with exactly one allowed static public hostname.
 4. Deploy it to the Pages project whose `pages.dev` address you want to share
-   publicly (for example, the existing `content-relay` project):
+   publicly (for example, the existing `relay-c` project):
 
    ```powershell
-   npx wrangler pages deploy filebase-public-relay --project-name=content-relay
+   npx wrangler pages deploy filebase-public-relay --project-name=relay-c
    ```
 
-5. Add the public `https://content-relay.pages.dev` URL through Cividge's
+5. Add the public `https://relay-c.pages.dev` URL through Cividge's
    **Filebase delivery-domain** list and select it. There is no per-upload
    compatibility switch.
 
 ## Verify before enabling
 
 ```powershell
-curl.exe -I "https://content-relay.pages.dev/example.webp"
+curl.exe -I "https://relay-c.pages.dev/example.webp"
 ```
 
 Confirm that the redirect `Location` preserves `/example.webp`, points to the

@@ -10,7 +10,7 @@ function probe(url, relayHost = "content-cache.pages.dev") {
 test("selected Pages host must be the Worker-confirmed relay identity", () => {
   const selected = "https://content-cache.pages.dev";
   assert.equal(matchesSelectedRelayProbe(selected,
-    probe("https://relay.example/r/content-relay/404-character.webp", "content-relay.pages.dev")), false);
+    probe("https://relay.example/r/relay-c/404-character.webp", "relay-c.pages.dev")), false);
   assert.equal(matchesSelectedRelayProbe(selected,
     probe("https://relay.example/r/content-cache/404-character.webp")), true);
   assert.equal(matchesSelectedRelayProbe(selected,

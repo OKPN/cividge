@@ -15,16 +15,16 @@ It has no Functions, KV binding, or storage credentials.
 3. Deploy the directory as its own Pages project:
 
    ```powershell
-   npx wrangler pages deploy r2-public-relay --project-name=r2-content-relay
+   npx wrangler pages deploy r2-public-relay --project-name=r2-relay
    ```
 
-4. Add `https://r2-content-relay.pages.dev` to Cividge's **R2 delivery domain**
+4. Add `https://r2-relay-c.pages.dev` to Cividge's **R2 delivery domain**
    list and select it. It then becomes the public URL for R2 uploads and copies.
 
 ## Verify
 
 ```powershell
-curl.exe -I "https://r2-content-relay.pages.dev/example.webp?x=random"
+curl.exe -I "https://r2-relay-c.pages.dev/example.webp?x=random"
 ```
 
 The `Location` header must preserve `/example.webp`, point to the R2 origin,

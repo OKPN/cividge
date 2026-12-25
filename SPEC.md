@@ -96,7 +96,7 @@ case-sensitive; a CID field never carries a backend marker.
 ## Authoritative mutation and actuator protocol
 
 - Direct lifecycle management requires the admin capability. An upload-only or
-  test-upload token authorizes only the Worker's constrained upload workflow;
+  relay-aload token authorizes only the Worker's constrained upload workflow;
   it is not a general lifecycle-management capability.
 - A Placement executor receives a task containing canonical ObjectRef,
   Placement kind, operation, claim ID, and generation. Only the matching
@@ -114,10 +114,10 @@ case-sensitive; a CID field never carries a backend marker.
 
 ## Relay routing and security namespace
 
-`test-up.pages.dev/foo.webp` may statically redirect to
-`relay.k7m.f5.si/r/test-up/foo.webp`. The Worker resolves `test-up` to its
+`relay-a.pages.dev/foo.webp` may statically redirect to
+`relay.example.com/r/relay-a/foo.webp`. The Worker resolves `relay-a` to its
 public host and performs exactly one canonical `host:filename` KV lookup.
-`kv.k7m.f5.si/<filename>` remains a separate direct-delivery capability.
+`kv.example.com/<filename>` remains a separate direct-delivery capability.
 Zone-wide rate limiting is abuse policy and does not replace the `/r/`
 routing/WAF boundary.
 The Pages compatibility probe accepts a selected host only when its final

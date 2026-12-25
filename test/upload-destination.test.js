@@ -142,7 +142,7 @@ test("auto upload provider routes video/audio to R2 and images to Filebase when 
     uploadDestinationBusy: false,
     uploadState: { getFiles: () => files, getResults: () => results },
     resolveAutoUploadProvider: resolveAuto,
-    requestUploadDestination: async p => ({ provider: p, domain: p === "r2" ? "https://kv.k7m.f5.si" : "https://misskey.okpn.f5.si" }),
+    requestUploadDestination: async p => ({ provider: p, domain: p === "r2" ? "https://kv.example.com" : "https://misskey.example.org" }),
     runConversion: async () => true,
     uploadImage: async (res, provider, _pw, opts) => { calls.push([res.name, provider, opts.deliveryDomain]); return true; },
     setUiLock: () => {}, renderCurrentStoragePage: () => {},
@@ -152,8 +152,8 @@ test("auto upload provider routes video/audio to R2 and images to Filebase when 
   });
   return runBatch("auto").then(() => {
     assert.deepEqual(calls, [
-      ["clip.mp4", "r2", "https://kv.k7m.f5.si"],
-      ["pic.webp", "filebase", "https://misskey.okpn.f5.si"],
+      ["clip.mp4", "r2", "https://kv.example.com"],
+      ["pic.webp", "filebase", "https://misskey.example.org"],
     ]);
   });
 });

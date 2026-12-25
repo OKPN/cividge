@@ -427,7 +427,7 @@ retrieval routeとpublic IPFS network gatewayは混同しない。
 ---
 
 ### [INV-RELAY-NAMESPACE-STABLE] Relay namespaceの固定
-* `relay.k7m.f5.si` の公開ingressは `/r/<relay-id>/<filename>` に固定する。
+* `relay.example.com` の公開ingressは `/r/<relay-id>/<filename>` に固定する。
 * `/r/` はrouting/security classificationであり、Objectやcanonical Link identityの一部ではない。
 * Workerはrelay-idをpublic hostへ解決し、`<public-host>:<filename>` を1回だけKV照会する。
 * `/r/` をflattenしたり、relay-idの集合をCloudflare Security Ruleへ漏らしてはならない。Zone-level Rate Limitは別のabuse-control policyである。

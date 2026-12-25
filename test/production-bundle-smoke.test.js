@@ -89,19 +89,19 @@ for (const im of html.matchAll(/<([a-zA-Z0-9-]+)\\b[^>]*\\bid="([^"]+)"/g)) {
 }
 
 const storage = new Map([
-  ["kvWorkerUrl", "https://kv.k7m.f5.si"],
+  ["kvWorkerUrl", "https://kv.example.com"],
   ["adminApiToken", "dummy-token"],
   ["r2AccountId", "acc123"],
   ["r2BucketName", "my-bucket"],
   ["r2AccessKeyId", "key123"],
   ["r2SecretAccessKey", "sec123"],
-  ["r2DomainList", JSON.stringify(["https://test-up.pages.dev"])],
-  ["r2SelectedDomain", "https://test-up.pages.dev"],
+  ["r2DomainList", JSON.stringify(["https://relay-a.pages.dev"])],
+  ["r2SelectedDomain", "https://relay-a.pages.dev"],
   ["filebaseBucket", "fb-bucket"],
   ["filebaseApiKey", "fb-key"],
   ["filebaseSecretKey", "fb-sec"],
-  ["filebaseDomainList", JSON.stringify(["https://test-up.pages.dev"])],
-  ["filebaseSelectedDomain", "https://test-up.pages.dev"],
+  ["filebaseDomainList", JSON.stringify(["https://relay-a.pages.dev"])],
+  ["filebaseSelectedDomain", "https://relay-a.pages.dev"],
 ]);
 
 const mkStorage = () => ({
@@ -154,9 +154,9 @@ globalThis.fetch = async () => new Response("{}", { status: 200 });
 saveLedgerToLocalStorage("r2", [
   {
     storageProvider: "r2",
-    Key: "vbt0bcb8.mp4",
-    rawKey: "test-up.pages.dev:vbt0bcb8.mp4",
-    s3Key: "vbt0bcb8.mp4",
+    Key: "sample.mp4",
+    rawKey: "relay-a.pages.dev:sample.mp4",
+    s3Key: "sample.mp4",
     Size: 1024,
     LastModified: "2026-12-18T00:00:00.000Z",
     entryKind: "link",
@@ -168,7 +168,7 @@ saveLedgerToLocalStorage("filebase", [
   {
     storageProvider: "filebase",
     Key: "onn9im.webp",
-    rawKey: "test-up.pages.dev:onn9im.webp",
+    rawKey: "relay-a.pages.dev:onn9im.webp",
     s3Key: "onn9im.webp",
     Size: 512,
     LastModified: "2026-12-20T00:00:00.000Z",
@@ -205,8 +205,8 @@ console.log(JSON.stringify(results));
   const lines = raw.trim().split(/\r?\n/);
   const results = JSON.parse(lines[lines.length - 1]);
 
-  assert.deepEqual(results.startup, ["onn9im.webp", "vbt0bcb8.mp4"], "startup must render newest-first across R2 and Filebase");
-  assert.deepEqual(results.r2, ["vbt0bcb8.mp4"], "R2 tab must filter to R2 cards");
+  assert.deepEqual(results.startup, ["onn9im.webp", "sample.mp4"], "startup must render newest-first across R2 and Filebase");
+  assert.deepEqual(results.r2, ["sample.mp4"], "R2 tab must filter to R2 cards");
   assert.deepEqual(results.filebase, ["onn9im.webp"], "Filebase tab must filter to Filebase cards");
-  assert.deepEqual(results.all, ["onn9im.webp", "vbt0bcb8.mp4"], "All tab must restore newest-first merged cards");
+  assert.deepEqual(results.all, ["onn9im.webp", "sample.mp4"], "All tab must restore newest-first merged cards");
 });

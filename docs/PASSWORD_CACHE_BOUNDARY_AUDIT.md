@@ -39,7 +39,7 @@ Distributed IPs, shared NATs and rate-limit propagation remain limitations.
 
 ## Dashboard configuration and safe confirmation
 
-Use the zone that owns the actual backend host (`relay.k7m.f5.si` in this install).
+Use the zone that owns the actual backend host (`relay.example.com` in this install).
 Under Security / WAF / Rate limiting rules, inspect enabled rules, their order,
 Skip rules, expression, counting characteristics, threshold and mitigation.
 Method matching and periods/actions depend on the account's plan; do not claim
@@ -48,7 +48,7 @@ this rule exists or is available without checking the Dashboard.
 Suggested match (keep `/r/`; never enumerate current relay identifiers):
 
 ```text
-(http.host eq "relay.k7m.f5.si"
+(http.host eq "relay.example.com"
  and starts_with(http.request.uri.path, "/r/")
  and http.request.method eq "POST")
 ```
