@@ -6,6 +6,7 @@ import { redactSecrets, safeConsole } from "../security/diagnostics.js";
 import { copyToClipboard, showCustomConfirm, showCustomAlert } from "../ui/dialogs.js";
 import { localizeLifecycleError } from "../ui/i18n.js";
 import { openCivitaiIntent } from "../ui/url-palette.js";
+import { isStaticRelayHost } from "../relay-compat.js";
 
 export function initManagedActions(deps) {
   const {
@@ -301,7 +302,7 @@ r2FileList?.addEventListener("click", async (e) => {
       const opt = document.createElement("option");
       opt.value = d;
       let icon = "🌐 ";
-      if (d.includes(".pages.dev")) icon = "⚡ ";
+      if (isStaticRelayHost(d)) icon = "⚡ ";
       else if (d.includes(".r2.dev")) icon = "📦 ";
       opt.textContent = `${icon}${d}`;
       domainSelect.appendChild(opt);

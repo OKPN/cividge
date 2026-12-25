@@ -55,7 +55,7 @@ import { createKuboPlacementApplication, KUBO_PLACEMENT_STATE } from "./kubo-pla
 import { classifyDriftCandidates, DRIFT_AVAILABILITY } from "./drift-policy.js";
 import { GATEWAY_REGION_LABELS, gatewayRegionLabel, gatewayEditorSummary, normalizeGatewayEndpoint, normalizeGatewaySettings } from "./ipfs-gateway.js";
 import { exceedsUploadLimit } from "./upload-limit.js";
-import { matchesSelectedRelayProbe } from "./relay-compat.js";
+import { isStaticRelayHost, matchesSelectedRelayProbe } from "./relay-compat.js";
 import { canonicalFilenamePolicy, canonicalConversionMode, conversionModeToMime, isConversionModeEnabled, fetchManagedFiles } from "./view-policy.js";
 
 import {
@@ -817,7 +817,7 @@ function updateR2CompatibilityUi() {
   if (!r2CompatibilityStatus) return;
   const isEnglish = getAppLanguage() === "en";
   const publicUrl = normalizeHttpsOrigin(getSelectedR2Domain("r2"));
-  const isPagesRelay = publicUrl && new URL(publicUrl).hostname.toLowerCase().endsWith(".pages.dev");
+  const isPagesRelay = publicUrl && isStaticRelayHost(publicUrl);
   if (isPagesRelay) {
     const prefix = isEnglish ? i18nDict.en.r2CompatibilityConfigured : i18nDict.ja.r2CompatibilityConfigured;
     r2CompatibilityStatus.innerHTML = `✅ ${prefix}<code>${escapeHtml(publicUrl)}</code>`;
@@ -832,7 +832,7 @@ function updateFilebaseCompatibilityUi() {
   if (!filebaseCompatibilityStatus) return;
   const isEnglish = getAppLanguage() === "en";
   const publicUrl = normalizeHttpsOrigin(getSelectedR2Domain("filebase"));
-  const isPagesRelay = publicUrl && new URL(publicUrl).hostname.toLowerCase().endsWith(".pages.dev");
+  const isPagesRelay = publicUrl && isStaticRelayHost(publicUrl);
   if (isPagesRelay) {
     const prefix = isEnglish ? i18nDict.en.filebaseCompatibilityConfigured : i18nDict.ja.filebaseCompatibilityConfigured;
     filebaseCompatibilityStatus.innerHTML = `✅ ${prefix}<code>${escapeHtml(publicUrl)}</code>`;
@@ -1126,7 +1126,7 @@ const requestUploadDestination = createUploadDestinationGuard({
   },
   // Existing standalone/direct-origin operation remains valid. Managed Pages
   // relays must prove their own canonical relay identity before any upload.
-  requiresRelay: domain => hasAdminAccess() && new URL(domain).hostname.endsWith(".pages.dev"),
+  requiresRelay: domain => hasAdminAccess() && isStaticRelayHost(domain),
   verifyRelay: verifyDomainCompatLayer,
   onIssue: async (provider, issue) => {
     const english = getAppLanguage() === "en";

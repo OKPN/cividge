@@ -1,5 +1,6 @@
 import { escapeHtml } from "../security/presentation.js";
 import { loadLedgerFromLocalStorage } from "../managed/managed-cache.js";
+import { isStaticRelayHost } from "../relay-compat.js";
 
 export function createDomainHelpers(deps) {
   const {
@@ -96,7 +97,7 @@ function createCardDomainBadgeHtml(currentUrl, extraClass = "") {
   }
 
   let icon = "🌐 ";
-  if (currentDomain.includes(".pages.dev")) icon = "⚡ ";
+  if (isStaticRelayHost(currentDomain)) icon = "⚡ ";
   else if (currentDomain.includes(".r2.dev")) icon = "📦 ";
 
   let clean = currentDomain;
@@ -170,7 +171,7 @@ function renderR2DomainSelect() {
       const opt = document.createElement("option");
       opt.value = domain;
       let icon = "🌐 ";
-      if (domain.includes(".pages.dev")) {
+      if (isStaticRelayHost(domain)) {
         icon = "⚡ ";
       } else if (domain.includes(".r2.dev")) {
         icon = "📦 ";
