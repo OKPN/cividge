@@ -3,6 +3,6 @@
 # Worker/domain (the domain that resolves Cividge aliases and then fetches IPFS).
 # The internal /r/<relay-id>/ namespace identifies the public entry.
 # Do not strip the parent's ?preview=1 query or merge it with the video cache.
-# Example: /* https://relay.example.com/r/your-relay/:splat 307
+# Example: /* https://relay.example.com/r/your-relay.pages.dev/:splat 307
 /* https://relay.example.com/r/__FILEBASE_PUBLIC_HOST__/:splat 307
 

@@ -27,7 +27,6 @@ export function matchesSelectedRelayProbe(selectedUrl, response) {
   const match = /^\/r\/([^/]+)\/404-character\.webp$/.exec(final.pathname);
   if (!match || final.hostname.toLowerCase() === host) return false;
   const relayId = decodeURIComponent(match[1]).toLowerCase();
-  const firstLabel = host.split(".")[0];
-  if (relayId !== host && relayId !== firstLabel) return false;
+  if (relayId !== host) return false;
   return response.headers.get("x-cividge-relay-host")?.toLowerCase() === host;
 }

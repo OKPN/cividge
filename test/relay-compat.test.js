@@ -7,16 +7,16 @@ function probe(url, relayHost = "content-cache.pages.dev") {
     "x-cividge-relay-host": relayHost }) };
 }
 
-test("selected Pages host must be the Worker-confirmed relay identity", () => {
+test("selected Pages host must be the Worker-confirmed full relay host", () => {
   const selected = "https://content-cache.pages.dev";
   assert.equal(matchesSelectedRelayProbe(selected,
-    probe("https://relay.example/r/relay-c/404-character.webp", "relay-c.pages.dev")), false);
+    probe("https://relay.example/r/relay-c.pages.dev/404-character.webp", "relay-c.pages.dev")), false);
   assert.equal(matchesSelectedRelayProbe(selected,
-    probe("https://relay.example/r/content-cache/404-character.webp")), true);
+    probe("https://relay.example/r/content-cache/404-character.webp")), false);
   assert.equal(matchesSelectedRelayProbe(selected,
     probe("https://relay.example/r/content-cache.pages.dev/404-character.webp")), true);
   assert.equal(matchesSelectedRelayProbe(selected,
-    probe("https://relay.example/r/content-cache/404-character.webp", "other.pages.dev")), false);
+    probe("https://relay.example/r/content-cache.pages.dev/404-character.webp", "other.pages.dev")), false);
   assert.equal(matchesSelectedRelayProbe(selected,
     probe("https://content-cache.pages.dev/404-character.webp")), false);
 });
