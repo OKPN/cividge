@@ -1,3 +1,5 @@
+import { KUBO_PLACEMENT_STATE, resolveKuboPlacementState } from "./kubo-placement.js";
+
 // Deliberately contains no retry threshold or automatic retirement policy.
 // Gateway availability is an observation only; only explicit user actions can
 // hide a row in the browser or mutate its Link/Placement lifecycle.
@@ -18,7 +20,7 @@ export function classifyDriftCandidates(items) {
   const hasPresentPlacement = item => {
     const metadata = item?.metadata || {};
     const rpcPresent = (metadata.backend || metadata.b) === "filebase_rpc" && !metadata.unpinned;
-    const kuboPresent = item?.isKuboPinned || item?.kuboStatus === "pinned" || metadata.kuboStatus === "pinned";
+    const kuboPresent = resolveKuboPlacementState(item) === KUBO_PLACEMENT_STATE.PRESENT;
     return Boolean(item?.isFromS3 || rpcPresent || kuboPresent);
   };
   const byIdentity = new Map();

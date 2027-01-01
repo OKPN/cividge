@@ -3,6 +3,7 @@ import { observeMissingFilebaseCids } from "./filebase-cid-observation.js";
 import { localEntryIdentity, getRetiredLocalEntries, loadLedgerFromLocalStorage } from "./managed-cache.js";
 import { isWorkerDerivedR2Key } from "../media-utils.js";
 import { safeConsole } from "../security/diagnostics.js";
+import { KUBO_PLACEMENT_STATE, resolveKuboPlacementState } from "../kubo-placement.js";
 
 export async function fetchManagedProviderContents(
   requestedProvider,
@@ -439,13 +440,17 @@ export async function fetchManagedProviderContents(
         if (actualKuboPinnedSet) {
           const reallyPinnedOnKubo = actualKuboPinnedSet.has(c);
           if (item.metadata) {
-            item.metadata.kuboStatus = reallyPinnedOnKubo ? "pinned" : "not_pinned";
+            if (reallyPinnedOnKubo) {
+              item.metadata.kuboPlacementState = KUBO_PLACEMENT_STATE.PRESENT;
+            } else if (![KUBO_PLACEMENT_STATE.PIN_REQUESTED, KUBO_PLACEMENT_STATE.PINNING].includes(resolveKuboPlacementState(item))) {
+              item.metadata.kuboPlacementState = KUBO_PLACEMENT_STATE.ABSENT;
+            }
           }
         }
 
         const current = cidStatusMap.get(c) || { hasS3: false, isKuboPinned: false };
         if (item.isFromS3) current.hasS3 = true;
-        if (item.metadata?.kuboStatus === "pinned") current.isKuboPinned = true;
+        if (resolveKuboPlacementState(item) === KUBO_PLACEMENT_STATE.PRESENT) current.isKuboPinned = true;
         cidStatusMap.set(c, current);
       }
 
@@ -458,7 +463,12 @@ export async function fetchManagedProviderContents(
           item.isFromS3 = unified.hasS3;
         }
         if (!item.metadata) item.metadata = {};
-        item.metadata.kuboStatus = unified.isKuboPinned ? "pinned" : "not_pinned";
+        if (unified.isKuboPinned) {
+          item.metadata.kuboPlacementState = KUBO_PLACEMENT_STATE.PRESENT;
+        } else if (![KUBO_PLACEMENT_STATE.PIN_REQUESTED, KUBO_PLACEMENT_STATE.PINNING, KUBO_PLACEMENT_STATE.RETRYABLE].includes(resolveKuboPlacementState(item))) {
+          item.metadata.kuboPlacementState = KUBO_PLACEMENT_STATE.ABSENT;
+        }
+        delete item.metadata.kuboStatus;
       }
     }
 

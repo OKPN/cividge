@@ -10,6 +10,18 @@ export const KUBO_PLACEMENT_STATE = Object.freeze({
   RETRYABLE: "RETRYABLE",
 });
 
+// Single reader for Kubo placement state: prefers canonical kuboPlacementState
+// while still decoding legacy KV flag bit (f & 2) / kuboStatus records read-only.
+export function resolveKuboPlacementState(itemOrMeta) {
+  const meta = itemOrMeta?.metadata || itemOrMeta || {};
+  const candidate = meta.kuboPlacementState || itemOrMeta?.kuboPlacementState;
+  if (Object.values(KUBO_PLACEMENT_STATE).includes(candidate)) return candidate;
+  if (Boolean((meta.f || 0) & 2) || meta.kuboStatus === "pinned" || itemOrMeta?.kuboStatus === "pinned" || itemOrMeta?.isKuboPinned) {
+    return KUBO_PLACEMENT_STATE.PRESENT;
+  }
+  return KUBO_PLACEMENT_STATE.ABSENT;
+}
+
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export function createKuboPlacementApplication({

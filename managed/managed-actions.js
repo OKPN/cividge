@@ -1,12 +1,12 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { loadLedgerFromLocalStorage } from "./managed-cache.js";
-import { KUBO_PLACEMENT_STATE } from "../kubo-placement.js";
+import { KUBO_PLACEMENT_STATE, resolveKuboPlacementState } from "../kubo-placement.js";
 import { escapeHtml } from "../security/presentation.js";
 import { redactSecrets, safeConsole } from "../security/diagnostics.js";
 import { copyToClipboard, showCustomConfirm, showCustomAlert } from "../ui/dialogs.js";
 import { localizeLifecycleError } from "../ui/i18n.js";
 import { openCivitaiIntent } from "../ui/url-palette.js";
-import { isStaticRelayHost } from "../relay-compat.js";
+import { getDomainCompatInfo } from "../storage/domains.js";
 
 export function initManagedActions(deps) {
   const {
@@ -181,9 +181,8 @@ r2FileList?.addEventListener("click", async (e) => {
 
       try {
         // 1. 新キーで登録（実体 S3 キー名 originalS3Key を引き継ぐ）
-        // unpinned / kuboStatus などの状態もそのまま継承
+        // unpinned / kuboPlacementState などの状態もそのまま継承
         let unpinned = Boolean(currentKv?.unpinned || currentKv?.metadata?.unpinned);
-        let kuboStatus = currentKv?.metadata?.kuboStatus || null;
         let ttl = currentKv?.ttl || currentKv?.metadata?.ttl || 0;
         let expiresAt = currentKv?.expiresAt || currentKv?.metadata?.expiresAt || null;
         let password = currentKv?.password || currentKv?.metadata?.password || "";
@@ -200,7 +199,7 @@ r2FileList?.addEventListener("click", async (e) => {
         const objectId = await objectIdForManagedLink(oldKey);
         const created = await registerKvCid(
           targetNewKey, targetCid, size, mime, originalS3Key, password, null, ttl, expiresAt,
-           unpinned, kuboStatus, allowedHost, false,
+           unpinned, null, allowedHost, false,
           null, null, undefined,
           currentKv?.contentCid || currentKv?.metadata?.contentCid || null,
           isFilebase ? (currentKv?.metadata?.backend === "filebase_rpc" ? "filebase_rpc" : "filebase") : "r2",
@@ -302,7 +301,7 @@ r2FileList?.addEventListener("click", async (e) => {
       const opt = document.createElement("option");
       opt.value = d;
       let icon = "🌐 ";
-      if (isStaticRelayHost(d)) icon = "⚡ ";
+      if (getDomainCompatInfo(d).mode === "static_relay") icon = "⚡ ";
       else if (d.includes(".r2.dev")) icon = "📦 ";
       opt.textContent = `${icon}${d}`;
       domainSelect.appendChild(opt);
@@ -331,7 +330,6 @@ r2FileList?.addEventListener("click", async (e) => {
 
       try {
         let unpinned = false;
-        let kuboStatus = null;
         let ttl = 0;
         let expiresAt = null;
         let password = "";
@@ -346,7 +344,6 @@ r2FileList?.addEventListener("click", async (e) => {
         const currentItem = (managedController.getContents() || []).find(f => f.storageProvider === rowProvider && ((f.rawKey || f.Key) === oldKey || f.Key === displayName));
         if (currentItem) {
           unpinned = Boolean(currentItem.unpinned || currentItem.metadata?.unpinned);
-          kuboStatus = currentItem.metadata?.kuboStatus || null;
           if (!expiresAt) {
             ttl = currentItem.ttl || currentItem.metadata?.ttl || 0;
             expiresAt = currentItem.expiresAt || currentItem.metadata?.expiresAt || null;
@@ -372,7 +369,7 @@ r2FileList?.addEventListener("click", async (e) => {
           ttl,
           expiresAt,
           unpinned,
-          kuboStatus,
+          null,
           cleanHost,
           true, // overwriteAllowedHost: この新ドメインのみ許可
           null,
@@ -420,7 +417,7 @@ r2FileList?.addEventListener("click", async (e) => {
             objectId,
             oid: objectId,
             unpinned,
-            kuboStatus,
+            kuboPlacementState: resolveKuboPlacementState(currentItem),
             expiresAt,
             ttl,
           }
@@ -485,8 +482,8 @@ r2FileList?.addEventListener("click", async (e) => {
       if (cachedItem) {
         addOrUpdateLocalLedgerItem(rowProvider, {
           ...cachedItem,
-          kuboStatus: "not_pinned",
-          metadata: { ...(cachedItem.metadata || {}), kuboStatus: "not_pinned" },
+          kuboPlacementState: KUBO_PLACEMENT_STATE.ABSENT,
+          metadata: { ...(cachedItem.metadata || {}), kuboPlacementState: KUBO_PLACEMENT_STATE.ABSENT },
         });
       } else {
         renderCurrentStoragePage();
@@ -584,11 +581,11 @@ r2FileList?.addEventListener("click", async (e) => {
         if (cachedItem) {
           addOrUpdateLocalLedgerItem(rowProvider, {
             ...cachedItem,
-            kuboStatus: "pinned",
+            kuboPlacementState: KUBO_PLACEMENT_STATE.PRESENT,
             contentCid: realCid || (isValidIpfsCid(cid) ? cid : null),
             metadata: {
               ...(cachedItem.metadata || {}),
-              kuboStatus: "pinned",
+              kuboPlacementState: KUBO_PLACEMENT_STATE.PRESENT,
               contentCid: realCid || (isValidIpfsCid(cid) ? cid : null),
             },
           });
@@ -646,11 +643,9 @@ r2FileList?.addEventListener("click", async (e) => {
       if (cachedItem) {
         addOrUpdateLocalLedgerItem(rowProvider, {
           ...cachedItem,
-          kuboStatus: "pinned",
           kuboPlacementState: KUBO_PLACEMENT_STATE.PRESENT,
           metadata: {
             ...(cachedItem.metadata || {}),
-            kuboStatus: "pinned",
             kuboPlacementState: KUBO_PLACEMENT_STATE.PRESENT,
           },
         });
@@ -687,17 +682,16 @@ r2FileList?.addEventListener("click", async (e) => {
       // 🚀 [INV-CORE-005] 手元台帳から既存のメタデータを取得（kv.getWithMetadata 通信ゼロ化）
       const cachedItem = (managedController.getContents() || []).find(i => i.storageProvider === rowProvider && (i.rawKey || i.Key) === key);
       const meta = cachedItem?.metadata || cachedItem || {};
-      let currentKuboStatus = meta.kuboStatus || "not_pinned";
+      const isKuboPresent = resolveKuboPlacementState(cachedItem) === KUBO_PLACEMENT_STATE.PRESENT;
       const objectRef = await getObjectRefForUi("filebase", meta.s3Key || s3Key || key, cid);
 
       const isKuboAutoPin = localStorage.getItem("kuboAutoPin") !== "false";
-      if (currentKuboStatus !== "pinned" && isKuboAutoPin && cid) {
+      if (!isKuboPresent && isKuboAutoPin && cid) {
         const kuboCheck = await checkKuboOnline(1500);
         if (kuboCheck.online) {
           activeKuboPins.add(cid);
           try {
             await ensureAuthoritativeKuboPin(objectRef, cid);
-            currentKuboStatus = "pinned";
           } finally {
             activeKuboPins.delete(cid);
           }

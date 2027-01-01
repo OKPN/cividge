@@ -1,5 +1,5 @@
 import { safeConsole } from "../security/diagnostics.js";
-import { KUBO_PLACEMENT_STATE } from "../kubo-placement.js";
+import { KUBO_PLACEMENT_STATE, resolveKuboPlacementState } from "../kubo-placement.js";
 
 // ==========================================
 // 🗃️ Managed-list / UI projection cache (authorityではない)
@@ -48,8 +48,7 @@ export function saveLedgerToLocalStorage(provider, contents) {
       item.isFromS3 ? 1 : 0,
       item.rawKey || item.Key || "",
       item.metadata?.allowedHost || item.metadata?.d || "",
-      item.metadata?.kuboPlacementState || item.kuboPlacementState ||
-        (item.metadata?.kuboStatus === "pinned" ? KUBO_PLACEMENT_STATE.PRESENT : KUBO_PLACEMENT_STATE.ABSENT),
+      resolveKuboPlacementState(item),
       item.entryKind,
       Number(item.ttl ?? item.metadata?.ttl ?? 0) || 0,
       Number(item.expiresAt ?? item.metadata?.expiresAt ?? 0) || 0,
@@ -119,7 +118,6 @@ export function loadLedgerFromLocalStorage(provider) {
         ttl,
         expiresAt,
         metadata: {
-          kuboStatus: kuboPlacementState === KUBO_PLACEMENT_STATE.PRESENT ? "pinned" : "not_pinned",
           kuboPlacementState,
           cid: cid || undefined,
           allowedHost: allowedHost || undefined,

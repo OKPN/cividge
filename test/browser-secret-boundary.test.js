@@ -10,6 +10,7 @@ import { diagnosticText, redactSecrets, tokenDigest, safeConsole } from "../secu
 import { createWorkerClient } from "../api/worker-client.js";
 import { createStorageConnections } from "../storage/connections.js";
 import { assertSafePublicArtifacts } from "../security/public-artifacts.js";
+import { resolveKuboPlacementState } from "../kubo-placement.js";
 
 const source = readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const dummySecret = "dummy-secret-for-boundary-test";
@@ -47,7 +48,7 @@ test("actual managed renderer escapes malicious filename and keeps metadata iner
   };
   const renderSource = readFileSync(new URL("../managed/managed-render.js", import.meta.url), "utf8");
   const renderer = renderSource.slice(renderSource.indexOf("export function renderCurrentStoragePage(deps)"), renderSource.indexOf("// --- 🌊 IPFS漂流ファイル")).replace(/^export /, "");
-  runInNewContext(`${renderer}\nrenderCurrentStoragePage(deps);`, { deps: context });
+  runInNewContext(`${renderer}\nrenderCurrentStoragePage(deps);`, { deps: context, resolveKuboPlacementState });
   assert.equal(cards.length, 1);
   assert.ok(cards[0].innerHTML.includes(escapeHtml(filename)));
   assert.ok(!cards[0].innerHTML.includes(filename));

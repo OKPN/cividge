@@ -77,7 +77,7 @@ export function createKvOperations(deps) {
     return host ? `${host}:${filename}` : filename;
   }
 
-  async function registerKvCid(key, cid = "", size = 0, mime = "", s3Key = "", password = "", blobOrBytes = null, ttl = 0, expiresAt = null, unpinned = false, kuboStatus = null, allowedHost = null, overwriteAllowedHost = false, width = null, height = null, civitaiTemporary = undefined, contentCid = null, backend = null, mutationOptions = {}) {
+  async function registerKvCid(key, cid = "", size = 0, mime = "", s3Key = "", password = "", blobOrBytes = null, ttl = 0, expiresAt = null, unpinned = false, _legacyKuboStatus = null, allowedHost = null, overwriteAllowedHost = false, width = null, height = null, civitaiTemporary = undefined, contentCid = null, backend = null, mutationOptions = {}) {
     if (!key) return;
     const token = getAdminApiToken();
     const endpoint = getKvApiEndpoint();
@@ -109,10 +109,6 @@ export function createKvOperations(deps) {
       }
       if (unpinned) {
         payload.unpinned = true;
-      }
-      if (kuboStatus) {
-        payload.kuboStatus = kuboStatus;
-        payload.lastKuboPinAttempt = Date.now();
       }
       if (allowedHost !== null && allowedHost !== undefined) {
         // 🌐 配信ドメイン制限（特定のドメインのみで配信し、他ドメインでのアクセスを404遮断）

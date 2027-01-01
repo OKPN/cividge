@@ -115,15 +115,17 @@ case-sensitive; a CID field never carries a backend marker.
 ## Relay routing and security namespace
 
 `relay-a.pages.dev/foo.webp` may statically redirect to
-`relay.example.com/r/relay-a/foo.webp`. The Worker resolves `relay-a` to its
-public host and performs exactly one canonical `host:filename` KV lookup.
+`relay.example.com/r/relay-a.pages.dev/foo.webp`. The Worker validates
+`relay-a.pages.dev` against `STATIC_RELAY_PUBLIC_HOSTS` and performs exactly
+one canonical `host:filename` KV lookup.
 `kv.example.com/<filename>` remains a separate direct-delivery capability.
 Zone-wide rate limiting is abuse policy and does not replace the `/r/`
 routing/WAF boundary.
-The Pages compatibility probe accepts a selected host only when its final
-`/r/<relay-id>/404-character.webp` path and the Worker's canonical relay-host
-response identify that same host. A 200 response through another relay is not
-proof that the selected host is configured.
+The compatibility probe classifies any selected host purely from its HTTP
+response: `/r/<full-public-host>/404-character.webp` (static relay) or direct
+`/404-character.webp` (Worker custom domain), each echoing the exact same host
+in `X-Cividge-Relay-Host`, with no domain-suffix hardcoding. A 200 response
+through another relay is not proof that the selected host is configured.
 
 ## Verification order
 

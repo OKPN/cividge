@@ -30,7 +30,7 @@ import { createFilenameTools } from "./upload/filename-policy.js";
 import { createUploadDestinationGuard } from "./ui/upload-destination.js";
 import { createStorageConnections } from "./storage/connections.js";
 import { createProfileManager } from "./storage/profiles.js";
-import { initDomainManagement, verifyDomainCompatLayer } from "./storage/domains.js";
+import { getDomainCompatInfo, initDomainManagement, verifyDomainCompatLayer } from "./storage/domains.js";
 import { createDomainHelpers } from "./storage/domain-helpers.js";
 import { buildAppExportPayload as buildAppExportPayloadImpl, applyAppImportPayload as applyAppImportPayloadImpl } from "./storage/settings-sync.js";
 import { i18nDict, localizeLifecycleError } from "./ui/i18n.js";
@@ -55,7 +55,7 @@ import { createKuboPlacementApplication, KUBO_PLACEMENT_STATE } from "./kubo-pla
 import { classifyDriftCandidates, DRIFT_AVAILABILITY } from "./drift-policy.js";
 import { GATEWAY_REGION_LABELS, gatewayRegionLabel, gatewayEditorSummary, normalizeGatewayEndpoint, normalizeGatewaySettings } from "./ipfs-gateway.js";
 import { exceedsUploadLimit } from "./upload-limit.js";
-import { isStaticRelayHost, matchesSelectedRelayProbe } from "./relay-compat.js";
+import { matchesSelectedRelayProbe } from "./relay-compat.js";
 import { canonicalFilenamePolicy, canonicalConversionMode, conversionModeToMime, isConversionModeEnabled, fetchManagedFiles } from "./view-policy.js";
 
 import {
@@ -137,8 +137,6 @@ const r2DomainNewSaveBtn = document.querySelector("#r2DomainNewSaveBtn");
 const r2DomainNewCancelBtn = document.querySelector("#r2DomainNewCancelBtn");
 const r2DomainTestBtn = document.querySelector("#r2DomainTestBtn");
 const r2DomainCompatBadge = document.querySelector("#r2DomainCompatBadge");
-const r2DomainMirrorContainer = document.querySelector("#r2DomainMirrorContainer");
-const r2DomainMirrorCheck = document.querySelector("#r2DomainMirrorCheck");
 const r2PublicDomain = document.querySelector("#r2PublicDomain"); // 後方互換
 const r2DevDomain = document.querySelector("#r2DevDomain"); // 後方互換
 const filebaseDomainSelect = document.querySelector("#filebaseDomainSelect");
@@ -146,8 +144,6 @@ const filebaseDomainAddBtn = document.querySelector("#filebaseDomainAddBtn");
 const filebaseDomainDeleteBtn = document.querySelector("#filebaseDomainDeleteBtn");
 const filebaseDomainTestBtn = document.querySelector("#filebaseDomainTestBtn");
 const filebaseDomainCompatBadge = document.querySelector("#filebaseDomainCompatBadge");
-const filebaseDomainMirrorContainer = document.querySelector("#filebaseDomainMirrorContainer");
-const filebaseDomainMirrorCheck = document.querySelector("#filebaseDomainMirrorCheck");
 const filebaseDomainAddForm = document.querySelector("#filebaseDomainAddForm");
 const filebaseDomainNewInput = document.querySelector("#filebaseDomainNewInput");
 const filebaseDomainNewSaveBtn = document.querySelector("#filebaseDomainNewSaveBtn");
@@ -711,7 +707,9 @@ function normalizeDeliveryProvider(provider) {
 
 function getR2DomainList(provider = managedController.getActiveProvider()) {
   const storageProvider = normalizeDeliveryProvider(provider);
+  const otherProvider = storageProvider === "filebase" ? "r2" : "filebase";
   const listKey = storageProvider === "filebase" ? "filebaseDomainList" : "r2DomainList";
+  const otherListKey = otherProvider === "filebase" ? "filebaseDomainList" : "r2DomainList";
   let list = [];
   try {
     list = JSON.parse(localStorage.getItem(listKey) || "[]");
@@ -725,6 +723,16 @@ function getR2DomainList(provider = managedController.getActiveProvider()) {
       localStorage.setItem(listKey, JSON.stringify(list));
     } catch (e) {}
   }
+  // Worker 検証済み（hasCompatLayer === true）ドメインは Link 層の共通ドメインとして両ストレージへ自動統合する。
+  try {
+    const otherList = JSON.parse(localStorage.getItem(otherListKey) || "[]");
+    for (const d of otherList) {
+      const normalized = normalizeHttpsOrigin(d);
+      if (normalized && getDomainCompatInfo(normalized).hasCompatLayer) {
+        list.push(normalized);
+      }
+    }
+  } catch (e) {}
   // cividge.pages.dev（トップ専用）は配信ドメインから除外
   list = list.filter(d => !d.includes("cividge.pages.dev"));
 
@@ -817,8 +825,8 @@ function updateR2CompatibilityUi() {
   if (!r2CompatibilityStatus) return;
   const isEnglish = getAppLanguage() === "en";
   const publicUrl = normalizeHttpsOrigin(getSelectedR2Domain("r2"));
-  const isPagesRelay = publicUrl && isStaticRelayHost(publicUrl);
-  if (isPagesRelay) {
+  const compat = publicUrl ? getDomainCompatInfo(publicUrl) : { hasCompatLayer: false, mode: "none" };
+  if (compat.mode === "static_relay" || compat.hasCompatLayer) {
     const prefix = isEnglish ? i18nDict.en.r2CompatibilityConfigured : i18nDict.ja.r2CompatibilityConfigured;
     r2CompatibilityStatus.innerHTML = `✅ ${prefix}<code>${escapeHtml(publicUrl)}</code>`;
     r2CompatibilityStatus.style.color = "#86efac";
@@ -832,8 +840,8 @@ function updateFilebaseCompatibilityUi() {
   if (!filebaseCompatibilityStatus) return;
   const isEnglish = getAppLanguage() === "en";
   const publicUrl = normalizeHttpsOrigin(getSelectedR2Domain("filebase"));
-  const isPagesRelay = publicUrl && isStaticRelayHost(publicUrl);
-  if (isPagesRelay) {
+  const compat = publicUrl ? getDomainCompatInfo(publicUrl) : { hasCompatLayer: false, mode: "none" };
+  if (compat.mode === "static_relay" || compat.hasCompatLayer) {
     const prefix = isEnglish ? i18nDict.en.filebaseCompatibilityConfigured : i18nDict.ja.filebaseCompatibilityConfigured;
     filebaseCompatibilityStatus.innerHTML = `✅ ${prefix}<code>${escapeHtml(publicUrl)}</code>`;
     filebaseCompatibilityStatus.style.color = "#86efac";
@@ -1124,9 +1132,9 @@ const requestUploadDestination = createUploadDestinationGuard({
     try { return (provider === "filebase" ? isFilebaseConfigured() : isR2Configured()) && Boolean(getS3Client(provider)); }
     catch (_) { return false; }
   },
-  // Existing standalone/direct-origin operation remains valid. Managed Pages
-  // relays must prove their own canonical relay identity before any upload.
-  requiresRelay: domain => hasAdminAccess() && isStaticRelayHost(domain),
+  // Existing standalone/direct-origin operation remains valid. In managed Worker
+  // mode, every delivery domain must prove it reaches the Worker cleanly.
+  requiresRelay: () => hasAdminAccess(),
   verifyRelay: verifyDomainCompatLayer,
   onIssue: async (provider, issue) => {
     const english = getAppLanguage() === "en";
@@ -1480,10 +1488,6 @@ domainManagementApi = initDomainManagement({
   managedController,
   r2DomainCompatBadge,
   filebaseDomainCompatBadge,
-  r2DomainMirrorContainer,
-  filebaseDomainMirrorContainer,
-  r2DomainMirrorCheck,
-  filebaseDomainMirrorCheck,
   r2DomainSelect, r2DomainAddBtn, r2DomainDeleteBtn, r2DomainAddForm, r2DomainNewInput, r2DomainNewSaveBtn, r2DomainNewCancelBtn, r2DomainTestBtn,
   filebaseDomainSelect, filebaseDomainAddBtn, filebaseDomainDeleteBtn, filebaseDomainAddForm, filebaseDomainNewInput, filebaseDomainNewSaveBtn, filebaseDomainNewCancelBtn, filebaseDomainTestBtn,
 });

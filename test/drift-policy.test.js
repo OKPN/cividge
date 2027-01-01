@@ -13,6 +13,8 @@ test("only objects without a managed storage observation are drift candidates", 
   const drift = { cid, rawKey: link, isFromS3: false };
   assert.equal(classifyDriftCandidates([drift]).length, 1);
   assert.equal(classifyDriftCandidates([drift, { cid, rawKey: link, isFromS3: true }]).length, 0);
+  assert.equal(classifyDriftCandidates([{ ...drift, metadata: { kuboPlacementState: "PRESENT" } }]).length, 0);
   assert.equal(classifyDriftCandidates([{ ...drift, metadata: { kuboStatus: "pinned" } }]).length, 0);
+  assert.equal(classifyDriftCandidates([{ ...drift, metadata: { f: 2 } }]).length, 0);
   assert.equal(classifyDriftCandidates([{ ...drift, metadata: { backend: "filebase_rpc" } }]).length, 0);
 });

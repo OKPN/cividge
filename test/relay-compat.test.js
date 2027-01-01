@@ -1,35 +1,38 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isStaticRelayHost, matchesSelectedRelayProbe } from "../relay-compat.js";
+import { classifyRelayProbe, matchesSelectedRelayProbe } from "../relay-compat.js";
 
-function probe(url, relayHost = "content-cache.pages.dev") {
-  return { ok: true, url, headers: new Headers({ "content-type": "image/webp",
-    "x-cividge-relay-host": relayHost }) };
+function probe(url, relayHost = "content-cache.pages.dev", { omitHeader = false, contentType = "image/webp" } = {}) {
+  const headers = new Headers({ "content-type": contentType });
+  if (!omitHeader) headers.set("x-cividge-relay-host", relayHost);
+  return { ok: true, url, headers };
 }
 
-test("selected Pages host must be the Worker-confirmed full relay host", () => {
+test("selected host must match the Worker-confirmed full relay hostname or direct custom domain", () => {
   const selected = "https://content-cache.pages.dev";
-  assert.equal(matchesSelectedRelayProbe(selected,
-    probe("https://relay.example/r/relay-c.pages.dev/404-character.webp", "relay-c.pages.dev")), false);
-  assert.equal(matchesSelectedRelayProbe(selected,
-    probe("https://relay.example/r/content-cache/404-character.webp")), false);
+  assert.deepEqual(classifyRelayProbe(selected,
+    probe("https://relay.example/r/relay-c.pages.dev/404-character.webp", "relay-c.pages.dev")), { ok: false, mode: "none" });
+  assert.deepEqual(classifyRelayProbe(selected,
+    probe("https://relay.example/r/content-cache/404-character.webp")), { ok: false, mode: "none" });
+  assert.deepEqual(classifyRelayProbe(selected,
+    probe("https://relay.example/r/content-cache.pages.dev/404-character.webp")), { ok: true, mode: "static_relay" });
   assert.equal(matchesSelectedRelayProbe(selected,
     probe("https://relay.example/r/content-cache.pages.dev/404-character.webp")), true);
-  assert.equal(matchesSelectedRelayProbe(selected,
-    probe("https://relay.example/r/content-cache.pages.dev/404-character.webp", "other.pages.dev")), false);
-  assert.equal(matchesSelectedRelayProbe(selected,
-    probe("https://content-cache.pages.dev/404-character.webp")), false);
+  assert.deepEqual(classifyRelayProbe(selected,
+    probe("https://relay.example/r/content-cache.pages.dev/404-character.webp", "other.pages.dev")), { ok: false, mode: "none" });
+  assert.deepEqual(classifyRelayProbe(selected,
+    probe("https://content-cache.pages.dev/404-character.webp", "content-cache.pages.dev", { omitHeader: true })), { ok: false, mode: "none" });
 });
 
-test("static relay detection treats pages.dev, web.app, vercel.app, and netlify.app equivalently", () => {
-  for (const host of ["relay-a.pages.dev", "relay-b.web.app", "relay-c.vercel.app", "relay-d.netlify.app"]) {
-    assert.equal(isStaticRelayHost(host), true);
-    assert.equal(isStaticRelayHost(`https://${host}`), true);
-    assert.equal(matchesSelectedRelayProbe(`https://${host}`,
-      probe(`https://relay.example/r/${host}/404-character.webp`, host)), true);
-    assert.equal(matchesSelectedRelayProbe(`https://${host}`,
-      probe(`https://relay.example/r/${host}/404-character.webp`, "other.example.com")), false);
+test("probe classifies any static relay host and direct Worker host purely from HTTP response facts", () => {
+  for (const host of ["relay-a.pages.dev", "relay-b.web.app", "relay-c.vercel.app", "relay-d.netlify.app", "img.example.com"]) {
+    assert.deepEqual(classifyRelayProbe(`https://${host}`,
+      probe(`https://relay.example/r/${host}/404-character.webp`, host)), { ok: true, mode: "static_relay" });
+    assert.deepEqual(classifyRelayProbe(`https://${host}`,
+      probe(`https://relay.example/r/${host}/404-character.webp`, "other.example.com")), { ok: false, mode: "none" });
   }
-  assert.equal(isStaticRelayHost("https://kv.example.com"), false);
-  assert.equal(isStaticRelayHost("kv.example.com"), false);
+  assert.deepEqual(classifyRelayProbe("https://kv.example.com",
+    probe("https://kv.example.com/404-character.webp", "kv.example.com")), { ok: true, mode: "worker_direct" });
+  assert.deepEqual(classifyRelayProbe("https://kv.example.com",
+    probe("https://kv.example.com/404-character.webp", "kv.example.com", { omitHeader: true })), { ok: false, mode: "none" });
 });

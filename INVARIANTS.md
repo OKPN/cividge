@@ -325,7 +325,7 @@ retrieval routeとpublic IPFS network gatewayは混同しない。
   1. **排他ガード**: 互換レイヤ未合格（直結モード）のドメインを他方ストレージにも追加しようとした場合、UI は追加をブロックし、別ドメインの利用を要求すること。
   2. **宗派替えロック**: 新規ドメイン追加時、中央 KV 台帳内に他方ストレージのファイルが 1 件でも残っている場合は追加を即座に拒否すること。
   3. **残存ファイル保護ロック**: 設定画面で配信ドメインを削除しようとした際、台帳にファイルが残っている場合はドメイン削除をブロックすること。
-  4. **ミラー登録連動と解除保護**: 互換レイヤ接続済みのドメインでのみ他方ストレージへのワンクリックミラー登録チェックボックスを表示し、解除（チェックOFF）時にも残存ファイル保護ロックを適用してファイルが残っている場合の解除をブロックすること。
+  4. **Worker 検証済みドメインの自動共有**: 互換レイヤ接続テスト（プローブ）に合格したドメインは `Link` 層の共通ドメインとして R2 と Filebase で自動的に共有され、手動ミラー登録チェックボックスは持たない。また、直結・未検証ドメイン（`hasCompatLayer: false`）のみストレージ間で排他とし、宗派替え防止ロックおよび残存ファイル保護ロックを適用する。
 
 ---
 
@@ -356,7 +356,7 @@ retrieval routeとpublic IPFS network gatewayは混同しない。
 
 ### [INV-DELIVERY-003] ストレージ状態に応じたゲートウェイ動的優先ルーティング ＆ 地域分散オープンゲートウェイ選定
 * **規則 (Rule)**:  
-  上流 IPFS ゲートウェイへの問い合わせ順序は、KV 台帳のピン状態（`kuboStatus`、`unpinned` フラグ）に応じて動的に制御し、Filebase のダウンロード帯域（Egress）を保護しなければならない (MUST)。また、特定の私設回線（トンネル）に依存せず、公平でオープンな IPFS 分散ネットワークを通じてブロックを取得するため、429 で遮断する死滅したゲートウェイを排除し、地域分散された現役オープンゲートウェイ群を多重フォールバックとして維持しなければならない (MUST)。
+  上流 IPFS ゲートウェイへの問い合わせ順序は、KV 台帳のピン状態（`kuboPlacementState` / フラグビット `f & 2`、`unpinned` フラグ）に応じて動的に制御し、Filebase のダウンロード帯域（Egress）を保護しなければならない (MUST)。また、特定の私設回線（トンネル）に依存せず、公平でオープンな IPFS 分散ネットワークを通じてブロックを取得するため、429 で遮断する死滅したゲートウェイを排除し、地域分散された現役オープンゲートウェイ群を多重フォールバックとして維持しなければならない (MUST)。
 
 * **満たすべき性質 (Required Behavior)**:  
   1. **地域分散・高可用性パブリックゲートウェイ群の選定 (Gateways Pool)**:
@@ -366,7 +366,7 @@ retrieval routeとpublic IPFS network gatewayは混同しない。
      - **欧州（Europe）**: `https://eu.orbitor.dev/ipfs`（欧州分散ノード）
      - **中南米（LATAM）**: `https://latam.orbitor.dev/ipfs`（中南米分散ノード）
      - ※`ipfs.io`, `dweb.link`, `gateway.pinata.cloud` 等の無料非認証アクセスを 429（Too Many Requests）で遮断するゲートウェイは候補から除外すること。
-  2. **Kubo Pin 済み (`kuboStatus: "pinned"`)**: DHT 経由で自宅 Kubo からブロックを取り寄せる上記現役公共ゲートウェイ群を最優先にし、Filebase ゲートウェイは自宅オフライン時の最終フォールバックに配置すること（Filebase 帯域消費をゼロ化）。
+  2. **Kubo Pin 済み (`kuboPlacementState: "PRESENT"` / `f & 2`)**: DHT 経由で自宅 Kubo からブロックを取り寄せる上記現役公共ゲートウェイ群を最優先にし、Filebase ゲートウェイは自宅オフライン時の最終フォールバックに配置すること（Filebase 帯域消費をゼロ化）。
   3. **Filebase Pin 留め中またはアンピン漂流中 (`unpinned: true`)**: 配信経路は`ipfs.filebase.io`を優先した後に設定済み公共Gatewayへフォールバックする。漂流中のLinkは依然有効だが、Filebase pinやedge cacheの継続を保証しない。明示Refresh時のGateway観測は表示だけを更新し、Linkを自動削除しない。
   4. 自宅 Kubo の専用ゲートウェイ（`KUBO_GATEWAY_URL`）が設定されている場合は、最優先で問い合わせること。
 
@@ -427,14 +427,14 @@ retrieval routeとpublic IPFS network gatewayは混同しない。
 ---
 
 ### [INV-RELAY-NAMESPACE-STABLE] Relay namespaceの固定
-* `relay.example.com` の公開ingressは `/r/<relay-id>/<filename>` に固定する。
+* `relay.example.com` の公開ingressは `/r/<full-public-host>/<filename>` に固定する。
 * `/r/` はrouting/security classificationであり、Objectやcanonical Link identityの一部ではない。
-* Workerはrelay-idをpublic hostへ解決し、`<public-host>:<filename>` を1回だけKV照会する。
-* `/r/` をflattenしたり、relay-idの集合をCloudflare Security Ruleへ漏らしてはならない。Zone-level Rate Limitは別のabuse-control policyである。
+* Workerは `<full-public-host>` を `STATIC_RELAY_PUBLIC_HOSTS` との完全一致で検証し、`<public-host>:<filename>` を1回だけKV照会する。
+* `/r/` をflattenしたり、relay hostの集合をCloudflare Security Ruleへ漏らしてはならない。Zone-level Rate Limitは別のabuse-control policyである。
 
 ### [INV-RELAY-IDENTITY-CONSISTENT] 公開入口とrelay identityの一致
-* pages.dev互換性テストは、選択したpublic hostとredirect後の `/r/<relay-id>/...` が同じidentityを表し、Workerの応答がそのcanonical public hostを確認した場合だけ合格とする。
-* relay-idはcanonical hostそのもの、またはallowlist内で一意なfirst-labelだけを認める。他の登録済みrelay経由で得た200/webpは選択hostの合格ではない。
+* 互換性プローブはドメイン末尾の列挙に依存せず、HTTP応答の事実（静的リレーなら `/r/<full-public-host>/404-character.webp`、Worker直結なら `/404-character.webp`）と `X-Cividge-Relay-Host` が選択した canonical public host と完全一致した場合だけ合格とする。
+* 短縮名（first-label）の特例は認めない。他の登録済みrelay経由で得た200/webpは選択hostの合格ではない。
 
 ### [INV-NO-RESURRECTION-AFTER-DELETE] Link削除後の再昇格禁止
 * authoritative delete後、古いKV projection、storage observation、localStorage、削除前に開始した非同期取得で同じLink世代をactive UIへ戻してはならない。

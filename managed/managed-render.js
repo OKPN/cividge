@@ -1,4 +1,5 @@
 import { safeConsole } from "../security/diagnostics.js";
+import { resolveKuboPlacementState } from "../kubo-placement.js";
 
 export function renderCurrentStoragePage(deps) {
   const {
@@ -163,9 +164,8 @@ export function renderCurrentStoragePage(deps) {
       const isFromS3 = Boolean(item.isFromS3);
       const isRpcPlacement = (item.metadata?.backend || item.metadata?.b) === "filebase_rpc";
       const isRpcPresent = isRpcPlacement && !Boolean(item.metadata?.unpinned);
-      const isKuboPinned = item.metadata?.kuboStatus === "pinned";
-      const kuboPlacementState = item.metadata?.kuboPlacementState || item.kuboPlacementState ||
-        (isKuboPinned ? KUBO_PLACEMENT_STATE.PRESENT : KUBO_PLACEMENT_STATE.ABSENT);
+      const kuboPlacementState = resolveKuboPlacementState(item);
+      const isKuboPinned = kuboPlacementState === KUBO_PLACEMENT_STATE.PRESENT;
 
       const fbBadgeHtml = isRpcPlacement
         ? `<span style="font-size: 10px; padding: 2px 7px; border-radius: 4px; background: ${isRpcPresent ? "rgba(34,197,94,0.15)" : "rgba(148,163,184,0.12)"}; color: ${isRpcPresent ? "#22c55e" : "#94a3b8"}; border: 1px solid ${isRpcPresent ? "rgba(34,197,94,0.4)" : "rgba(148,163,184,0.3)"}; font-weight: 600;">Filebase RPC: ${isRpcPresent ? (lang === "en" ? "stored" : "保持中") : (lang === "en" ? "released" : "未保持")}</span>`
@@ -210,9 +210,8 @@ export function renderCurrentStoragePage(deps) {
       `;
     } else {
       const isFromS3 = Boolean(item.isFromS3);
-      const isKuboPinned = item.metadata?.kuboStatus === "pinned";
-      const kuboPlacementState = item.metadata?.kuboPlacementState || item.kuboPlacementState ||
-        (isKuboPinned ? KUBO_PLACEMENT_STATE.PRESENT : KUBO_PLACEMENT_STATE.ABSENT);
+      const kuboPlacementState = resolveKuboPlacementState(item);
+      const isKuboPinned = kuboPlacementState === KUBO_PLACEMENT_STATE.PRESENT;
 
       let r2BadgeHtml = "";
       if (isFromS3) {
@@ -246,7 +245,6 @@ export function renderCurrentStoragePage(deps) {
       }
 
       let r2DriftingBadgeHtml = "";
-      const hasR2KuboRecord = isKuboPinned || item.metadata?.kuboStatus === "pinned" || item.kuboStatus === "pinned";
       if (isDriftRow) r2DriftingBadgeHtml = renderDriftAvailabilityBadge({ ...item, cid: itemCid }, labels, lang);
 
       storageTierHtml = `

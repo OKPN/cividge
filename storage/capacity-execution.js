@@ -1,6 +1,7 @@
 import { safeConsole } from "../security/diagnostics.js";
 import { ListObjectsV2Command, GetObjectCommand } from "@aws-sdk/client-s3";
 import { collectExpiredStorageKeys, selectFilebaseFifoCandidates, selectR2FifoCandidates } from "./fifo-policy.js";
+import { KUBO_PLACEMENT_STATE, resolveKuboPlacementState } from "../kubo-placement.js";
 
 const STREAM_MEDIA_EXT_RE = /\.(mp4|webm|mov|m4v|avi|ogv|mp3|wav|ogg|m4a|flac|aac)$/i;
 
@@ -133,7 +134,7 @@ export function createStorageCapacityExecution({ getSetting, checkKuboOnline, ge
       for (const targetKey of finalCandidates) {
         let cid = null;
         let meta = {};
-        let kuboStatus = "not_pinned";
+        let kuboPresent = false;
   
         // 🚀 [INV-CORE-005] 手元台帳から既存メタデータを取得（ループ内 fetchKvRecord 通信連打を完全排除）
         const matchingItems = managedList.filter(i => (i.rawKey || i.Key) === targetKey || i.s3Key === targetKey || i.metadata?.s3Key === targetKey);
@@ -141,7 +142,7 @@ export function createStorageCapacityExecution({ getSetting, checkKuboOnline, ge
         if (cachedItem) {
           cid = cachedItem.cid || cachedItem.contentCid || cachedItem.metadata?.cid || null;
           meta = cachedItem.metadata || cachedItem || {};
-          kuboStatus = meta.kuboStatus || cachedItem.kuboStatus || "not_pinned";
+          kuboPresent = resolveKuboPlacementState(cachedItem) === KUBO_PLACEMENT_STATE.PRESENT;
         }
   
         if (!cid) {
@@ -164,11 +165,11 @@ export function createStorageCapacityExecution({ getSetting, checkKuboOnline, ge
         const objectRef = cid ? await getObjectRefForUi("filebase", meta?.s3Key || targetKey, cid) : "";
   
         // Kuboへ事前にPin留め
-        if (isKuboAvailable && isKuboAutoPin && cid && kuboStatus !== "pinned" && !isAlreadyKuboPinned) {
+        if (isKuboAvailable && isKuboAutoPin && cid && !kuboPresent && !isAlreadyKuboPinned) {
           activeKuboPins.add(cid);
           try {
             await ensureAuthoritativeKuboPin(objectRef, cid);
-            kuboStatus = "pinned";
+            kuboPresent = true;
             safeConsole.log(`🏠 Kubo 事前救出Pin成功: ${targetKey} (${cid})`);
           } catch (pErr) {
             safeConsole.warn(`🏠 Kubo Pin通信エラー:`, pErr);
@@ -182,7 +183,7 @@ export function createStorageCapacityExecution({ getSetting, checkKuboOnline, ge
         } else if (isAlreadyKuboPinned) {
           try {
             await ensureAuthoritativeKuboPin(objectRef, cid, { requestPin: false });
-            kuboStatus = "pinned";
+            kuboPresent = true;
             safeConsole.log(`🏠 Kubo 保管済み確認（Pinスキップ）: ${targetKey} (${cid})`);
           } catch (error) {
             safeConsole.warn(`Kubo authority confirmation failed for ${targetKey}:`, error);
@@ -192,7 +193,7 @@ export function createStorageCapacityExecution({ getSetting, checkKuboOnline, ge
   
         filesToUnpin.push(targetKey);
         if (cid) {
-          kvUpdates.push({ key: targetKey, cid, meta, kuboStatus });
+          kvUpdates.push({ key: targetKey, cid, meta });
         }
       }
   
@@ -286,8 +287,8 @@ export function createStorageCapacityExecution({ getSetting, checkKuboOnline, ge
         return;
       }
 
-      const kuboStatus = await checkKuboOnline(1500);
-      if (!kuboStatus.online) {
+      const kuboOnline = await checkKuboOnline(1500);
+      if (!kuboOnline.online) {
         safeConsole.warn("⚠️ 自宅 Kubo がオフラインのため、R2 FIFO 自動容量解放をスキップしました（ファイル消失防止フェイルセーフ）。");
         return;
       }
