@@ -163,7 +163,7 @@ export function initUploadApiSettings({
       return;
     }
 
-    // 🚀 [INV-CORE-005] 手元キャッシュがある場合は通信を完全スキップ（0回）
+    // 🚀 [INV-LOCAL-FIRST-UI] 手元キャッシュがある場合は通信を完全スキップ（0回）
     if (!force) {
       const cachedStatus = await getStoredUploadTokenVerification(token, endpoint);
       if (token !== getUploadApiToken() || endpoint !== getDedicatedUploadEndpoint()) return;
@@ -285,7 +285,7 @@ export function initUploadApiSettings({
   }
   if (uploadApiTokenInput) {
     loadUploadApiTokenForCurrentWorker();
-    // [INV-CORE-001] 入力中はローカル保存とUI更新のみ。文字入力ごとの通信連打を完全排除
+    // [INV-DELIVERY-SINGLE-LOOKUP] 入力中はローカル保存とUI更新のみ。文字入力ごとの通信連打を完全排除
     uploadApiTokenInput.addEventListener("input", () => {
       const token = uploadApiTokenInput.value.trim();
       const storageKey = getUploadTokenStorageKey();

@@ -140,7 +140,7 @@ r2FileList?.addEventListener("click", async (e) => {
       let size = currentSize;
       let mime = "";
 
-      // 🚀 [INV-CORE-005] 手元台帳キャッシュからメタデータ取得と同名衝突チェック（kv.list 全件走査 2重連打を完全根絶）
+      // 🚀 [INV-LOCAL-FIRST-UI] 手元台帳キャッシュからメタデータ取得と同名衝突チェック（kv.list 全件走査 2重連打を完全根絶）
       const localLedgerList = (managedController.getContents() && managedController.getContents().length > 0)
         ? managedController.getContents()
         : (loadLedgerFromLocalStorage(rowProvider) || []);
@@ -229,7 +229,7 @@ r2FileList?.addEventListener("click", async (e) => {
 
         // 元Linkはpeerとしてそのまま残す。delete/update/renameは行わない。
 
-        // 🚀 [INV-CORE-005] Local-First: 手元台帳に新名前レコードを追加して即時描画
+        // 🚀 [INV-LOCAL-FIRST-UI] Local-First: 手元台帳に新名前レコードを追加して即時描画
         const existingItem = (managedController.getContents() || []).find(i => i.storageProvider === rowProvider && (i.rawKey || i.Key) === oldKey);
         if (existingItem) {
           addOrUpdateLocalLedgerItem(rowProvider, {
@@ -340,7 +340,7 @@ r2FileList?.addEventListener("click", async (e) => {
           ttl = Math.round((domExpiresAt - Date.now()) / 1000);
         }
 
-        // 🚀 [INV-CORE-005] 手元台帳から既存アイテムのメタデータを取得（kv.list 呼び出しゼロ化）
+        // 🚀 [INV-LOCAL-FIRST-UI] 手元台帳から既存アイテムのメタデータを取得（kv.list 呼び出しゼロ化）
         const currentItem = (managedController.getContents() || []).find(f => f.storageProvider === rowProvider && ((f.rawKey || f.Key) === oldKey || f.Key === displayName));
         if (currentItem) {
           unpinned = Boolean(currentItem.unpinned || currentItem.metadata?.unpinned);
@@ -376,7 +376,7 @@ r2FileList?.addEventListener("click", async (e) => {
           null,
           undefined,
           resolvedCid || null, // contentCid
-          targetBackend, // backend: [INV-FRONT-005] 帰属ストレージの完全固定
+          targetBackend, // backend: [INV-FRONT-DOMAIN-STORAGE-SCOPE] 帰属ストレージの完全固定
            { createOnly: true, objectId, bucket: currentItem?.metadata?.bucket }
         );
 
@@ -391,7 +391,7 @@ r2FileList?.addEventListener("click", async (e) => {
 
         closeModal();
 
-        // 🚀 [INV-CORE-005] Local-First 原則: 手元台帳にエイリアスレコードを追加して即時描画
+        // 🚀 [INV-LOCAL-FIRST-UI] Local-First 原則: 手元台帳にエイリアスレコードを追加して即時描画
         addOrUpdateLocalLedgerItem(rowProvider, {
           storageProvider: targetBackend,
           entryKind: "link",
@@ -577,7 +577,7 @@ r2FileList?.addEventListener("click", async (e) => {
         // Projection metadata is synchronized from the lifecycle authority.
         const cachedItem = (managedController.getContents() || []).find(i => i.storageProvider === rowProvider && (i.rawKey || i.Key) === key);
 
-        // 🚀 [INV-CORE-005] Local-First: 手元台帳を即座に更新して再描画（サーバー全件フェッチゼロ化）
+        // 🚀 [INV-LOCAL-FIRST-UI] Local-First: 手元台帳を即座に更新して再描画（サーバー全件フェッチゼロ化）
         if (cachedItem) {
           addOrUpdateLocalLedgerItem(rowProvider, {
             ...cachedItem,
@@ -679,7 +679,7 @@ r2FileList?.addEventListener("click", async (e) => {
     if (!ok) return;
 
     try {
-      // 🚀 [INV-CORE-005] 手元台帳から既存のメタデータを取得（kv.getWithMetadata 通信ゼロ化）
+      // 🚀 [INV-LOCAL-FIRST-UI] 手元台帳から既存のメタデータを取得（kv.getWithMetadata 通信ゼロ化）
       const cachedItem = (managedController.getContents() || []).find(i => i.storageProvider === rowProvider && (i.rawKey || i.Key) === key);
       const meta = cachedItem?.metadata || cachedItem || {};
       const isKuboPresent = resolveKuboPlacementState(cachedItem) === KUBO_PLACEMENT_STATE.PRESENT;
@@ -704,7 +704,7 @@ r2FileList?.addEventListener("click", async (e) => {
         if (!released) return;
       }
 
-      // 🚀 [INV-CORE-005] Local-First 原則: 手元台帳の該当アイテムを更新し即座に再描画
+      // 🚀 [INV-LOCAL-FIRST-UI] Local-First 原則: 手元台帳の該当アイテムを更新し即座に再描画
       const item = (managedController.getContents() || []).find(i => i.storageProvider === rowProvider && (i.rawKey || i.Key) === key);
       if (item) {
         addOrUpdateLocalLedgerItem(rowProvider, {
@@ -748,7 +748,7 @@ r2FileList?.addEventListener("click", async (e) => {
       deleteR2Hash(s3Key);
       deleteR2Hash(key);
 
-      // 🚀 [INV-CORE-005] Local-First 原則: 手元台帳の該当アイテムを更新し即座に再描画
+      // 🚀 [INV-LOCAL-FIRST-UI] Local-First 原則: 手元台帳の該当アイテムを更新し即座に再描画
       const item = (managedController.getContents() || []).find(i => i.storageProvider === rowProvider && (i.rawKey || i.Key) === key);
       if (item) {
         addOrUpdateLocalLedgerItem(rowProvider, {

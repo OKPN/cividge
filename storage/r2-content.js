@@ -50,7 +50,7 @@ export function createR2Content({ getStoredIpfsCid, getManagedContents }) {
   async function findR2ObjectByHash(s3, bucketName, targetHash, targetSize) {
     if (!s3 || !bucketName || !targetHash) return null;
 
-    // 1. [INV-CORE-001] [INV-CORE-004] 手元のローカル台帳キャッシュから最優先照会（通信完全ゼロ）
+    // 1. [INV-DELIVERY-SINGLE-LOOKUP] [INV-READ-IS-SIDE-EFFECT-FREE] 手元のローカル台帳キャッシュから最優先照会（通信完全ゼロ）
     // 1ファイルアップロードごとに fetchKvFiles()（kv.list() 全件走査）を叩く異常消費を根絶。
     const kvHashMap = new Map();
     try {

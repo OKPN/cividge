@@ -85,7 +85,7 @@ test("Worker-verified domain is shared across R2 and Filebase even when the othe
   });
 });
 
-test("unverified direct domain remains storage-exclusive under INV-FRONT-006", async () => {
+test("unverified direct domain remains storage-exclusive under INV-FRONT-DOMAIN-STORAGE-SCOPE", async () => {
   await withEnv(async (store) => {
     const lists = { r2: [], filebase: ["https://direct.example.com"] };
     const selected = { r2: "", filebase: "https://direct.example.com" };

@@ -34,7 +34,7 @@ export function createFilebaseContent({ isValidIpfsCid, getStoredIpfsCid, storeI
   async function findFilebaseObjectByCid(s3, bucketName, targetCid) {
     if (!s3 || !bucketName || !targetCid) return null;
 
-    // 1. [INV-CORE-001] [INV-CORE-004] 手元のローカル台帳キャッシュを最優先照会（通信完全ゼロ）
+    // 1. [INV-DELIVERY-SINGLE-LOOKUP] [INV-READ-IS-SIDE-EFFECT-FREE] 手元のローカル台帳キャッシュを最優先照会（通信完全ゼロ）
     try {
       const localList = getManagedContents();
       const matched = localList.find(item => {

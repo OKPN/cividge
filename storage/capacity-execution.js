@@ -136,7 +136,7 @@ export function createStorageCapacityExecution({ getSetting, checkKuboOnline, ge
         let meta = {};
         let kuboPresent = false;
   
-        // 🚀 [INV-CORE-005] 手元台帳から既存メタデータを取得（ループ内 fetchKvRecord 通信連打を完全排除）
+        // 🚀 [INV-LOCAL-FIRST-UI] 手元台帳から既存メタデータを取得（ループ内 fetchKvRecord 通信連打を完全排除）
         const matchingItems = managedList.filter(i => (i.rawKey || i.Key) === targetKey || i.s3Key === targetKey || i.metadata?.s3Key === targetKey);
         const cachedItem = matchingItems[0];
         if (cachedItem) {
@@ -240,7 +240,7 @@ export function createStorageCapacityExecution({ getSetting, checkKuboOnline, ge
       let totalBytes = contents.reduce((sum, item) => sum + (item.Size || 0), 0);
       if (totalBytes + requiredBytes <= limitBytes * 0.85) return;
   
-      // 🚀 [INV-CORE-005] 手元台帳キャッシュから参照（kv.list 全件走査ゼロ化）
+      // 🚀 [INV-LOCAL-FIRST-UI] 手元台帳キャッシュから参照（kv.list 全件走査ゼロ化）
       const kvFiles = (getManagedContents() && getManagedContents().length > 0)
         ? getManagedContents()
         : (loadLedgerFromLocalStorage("r2") || []);

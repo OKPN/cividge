@@ -1241,7 +1241,7 @@ function saveR2SettingsAuto() {
   renderProfileSelectors();
   updateR2Status();
   render();
-  // [INV-CORE-001] [INV-CORE-004] 文字入力中の 400ms debounce 通信（fetchAndRenderR2Files）は完全撤去。
+  // [INV-DELIVERY-SINGLE-LOOKUP] [INV-READ-IS-SIDE-EFFECT-FREE] 文字入力中の 400ms debounce 通信（fetchAndRenderR2Files）は完全撤去。
   // 設定値の localStorage 保存と UI 状態更新のみを行い、入力中の重い通信連打を根絶。
 };
 
@@ -2797,7 +2797,7 @@ async function handleBatchUpload(targetProvider) {
   } finally {
     uploadDestinationBusy = false;
     setUiLock(false);
-    // 🚀 [INV-CORE-005] Local-First 原則: 手元台帳が既にオプティミスティック更新されているため、
+    // 🚀 [INV-LOCAL-FIRST-UI] Local-First 原則: 手元台帳が既にオプティミスティック更新されているため、
     // サーバーへの再フェッチ通信は不要。手元台帳から再描画するだけで完了！
     renderCurrentStoragePage();
   }
@@ -3028,7 +3028,7 @@ async function cleanupExpiredStorageItems(expiredItems, allItems, s3, bucketName
   });
 }
 
-// [INV-CORE-001] [INV-CORE-003] 画面表示時にR2ファイルを全ダウンロードして裏でCID計算・KV書き込み連打する
+// [INV-DELIVERY-SINGLE-LOOKUP] [INV-READ-IS-SIDE-EFFECT-FREE] 画面表示時にR2ファイルを全ダウンロードして裏でCID計算・KV書き込み連打する
 // 過剰自己修復コード（resolveR2CardCidAuto）は帯域・CPU・書き込み枠浪費防止のため完全撤去。
 
 

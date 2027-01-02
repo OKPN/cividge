@@ -229,7 +229,7 @@ export function createUploadOrchestrator({ getS3Client, getBucketName, hasAdminA
           safeConsole.warn("Filebase returned a CID different from the local UnixFS calculation; duplicate detection will be retried with Filebase's CID on future uploads.", { calculatedCid, ipfsCid });
         }
         // CID の有無に関わらず、KV にメタデータ（パスワード含む）を登録（※一般ユーザー時は自動スキップ）
-        // [INV-CORE-006] 🌐 選択されている配信ドメインのみを allowedHost として渡し、host:filename 均一キーで登録
+        // [INV-PEER-LINKS-EQUIVALENT] 🌐 選択されている配信ドメインのみを allowedHost として渡し、host:filename 均一キーで登録
         const fbKvKey = buildKvKey(baseDomain, result.name);
         await registerKvCid(
           fbKvKey,
@@ -278,7 +278,7 @@ export function createUploadOrchestrator({ getS3Client, getBucketName, hasAdminA
             }
           } catch (e) {}
         }
-        // [INV-CORE-006] host:filename 均一キーで登録
+        // [INV-PEER-LINKS-EQUIVALENT] host:filename 均一キーで登録
         const r2KvKey = buildKvKey(baseDomain, result.name);
         await registerKvCid(
           r2KvKey,
@@ -325,7 +325,7 @@ export function createUploadOrchestrator({ getS3Client, getBucketName, hasAdminA
   
       onPublicUrl(result.name, result.proxyUrl);
   
-      // 🚀 [INV-CORE-005] [INV-CORE-006] Local-First 台帳オプティミスティック追加（host:filename キーで即時反映）
+      // 🚀 [INV-LOCAL-FIRST-UI] [INV-PEER-LINKS-EQUIVALENT] Local-First 台帳オプティミスティック追加（host:filename キーで即時反映）
       const finalCid = isFilebase ? (ipfsCid || result.ipfsCid || null) : (result.contentCid || calculatedCid || null);
       const uploadKvKey = result.kvKey || buildKvKey(baseDomain, result.name);
       if (!managedPlan?.linkAlreadyBound) addOrUpdateLocalLedgerItem(targetProvider, {

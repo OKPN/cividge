@@ -444,7 +444,7 @@ fileList?.addEventListener("change", (e) => {
       const civitaiBtn = card?.querySelector(".civitai-post-btn");
       if (civitaiBtn) civitaiBtn.dataset.url = updatedUrl;
 
-      // 🌐 [INV-CORE-006] KV台帳に登録済みの場合は allowedHost も非同期で自動更新（host:filename キーで照会）
+      // 🌐 [INV-PEER-LINKS-EQUIVALENT] KV台帳に登録済みの場合は allowedHost も非同期で自動更新（host:filename キーで照会）
       if (result && result.name && hasAdminAccess()) {
         registerKvCid(
           result.kvKey || result.name,

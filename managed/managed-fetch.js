@@ -133,7 +133,7 @@ export async function fetchManagedProviderContents(
         const kvCid = kvItem.metadata?.cid || getStoredIpfsCid(rawKey) || getStoredIpfsCid(displayName);
         const recordedS3Key = kvItem.metadata?.s3Key;
 
-        // 🪐 Filebase タブ: R2 ストレージ専用レコードは除外する [INV-FRONT-005]
+        // 🪐 Filebase タブ: R2 ストレージ専用レコードは除外する [INV-FRONT-DOMAIN-STORAGE-SCOPE]
         const projectedBackend = kvItem.metadata?.backend || kvItem.metadata?.b;
         const isExplicitFilebase = projectedBackend === "filebase" || projectedBackend === "filebase_rpc";
         const isExplicitR2 = kvItem.metadata?.backend === "r2" || kvItem.metadata?.b === "r2";
@@ -268,7 +268,7 @@ export async function fetchManagedProviderContents(
         const kvCid = kvItem.metadata?.cid || kvItem.metadata?.c || kvItem.value || getStoredIpfsCid(rawKey) || getStoredIpfsCid(displayName) || "";
         const isExplicitFilebase = kvItem.metadata?.backend === "filebase" || kvItem.metadata?.b === "filebase";
         if (isExplicitFilebase) {
-          continue; // 🚨 [INV-FRONT-005] Filebase レコードは絶対に R2 一覧に混入させない！
+          continue; // 🚨 [INV-FRONT-DOMAIN-STORAGE-SCOPE] Filebase レコードは絶対に R2 一覧に混入させない！
         }
 
         const isExplicitR2 = kvItem.metadata?.backend === "r2" || kvItem.metadata?.b === "r2";
@@ -353,7 +353,7 @@ export async function fetchManagedProviderContents(
             civitaiTemporary: Boolean(getCivitaiTemporaryTransfer("r2", s3Item.Key)),
             metadata: {},
           });
-          // [INV-CORE-001] [INV-CORE-003] 未同期ファイルを画面表示時に裏で勝手に registerKvCid() 連打して
+          // [INV-DELIVERY-SINGLE-LOOKUP] [INV-READ-IS-SIDE-EFFECT-FREE] 未同期ファイルを画面表示時に裏で勝手に registerKvCid() 連打して
           // 書き込み上限枠（1日1,000回）を自爆枯渇させる過保護コードを完全排除。未登録ファイルは表示のみに留める。
         }
       }
@@ -387,7 +387,7 @@ export async function fetchManagedProviderContents(
     }
 
     // ⏳ 期限切れアイテムの一覧非表示化
-    // [INV-CORE-001] [INV-CORE-004] 画面表示・閲覧時に裏で勝手に cleanupExpiredStorageItems() を
+    // [INV-DELIVERY-SINGLE-LOOKUP] [INV-READ-IS-SIDE-EFFECT-FREE] 画面表示・閲覧時に裏で勝手に cleanupExpiredStorageItems() を
     // 発火させて deleteKvCid() 連打（書き込み枠浪費）を行う副作用を完全撤去。
     // 画面上での非表示フィルタリングのみを行う。公開GETはread-onlyであり、
     // Link回収とPlacement解放は明示的なlifecycle mutationだけが行う。
@@ -401,7 +401,7 @@ export async function fetchManagedProviderContents(
       }
     }
 
-    // [INV-CORE-001] [INV-CORE-004] 一覧更新時の Passive FIFO 自動発火（ensureStorageCapacityFilebase）を完全撤去。
+    // [INV-DELIVERY-SINGLE-LOOKUP] [INV-READ-IS-SIDE-EFFECT-FREE] 一覧更新時の Passive FIFO 自動発火（ensureStorageCapacityFilebase）を完全撤去。
     // 一覧画面を開いただけで勝手にアンピン＆KV書き込み連打が走る副作用の密輸を根絶。
     // FIFO による容量解放はアップロード時（uploadFiles）の容量不足判定時のみ実行する。
 

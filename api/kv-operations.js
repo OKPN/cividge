@@ -65,7 +65,7 @@ export function createKvOperations(deps) {
     return Boolean(token && custom);
   }
 
-  // [INV-CORE-006] ホスト名抽出・KVキー生成ヘルパー:
+  // [INV-PEER-LINKS-EQUIVALENT] ホスト名抽出・KVキー生成ヘルパー:
   // すべてのKVレコードを `host:filename` という均一なキー構造にするための共通関数。
   // 「コピー元（単体キー）」と「エイリアス（ドメイン付きキー）」の非対称性を根絶する。
   function extractCleanHost(domainOrUrl) {

@@ -3,7 +3,7 @@ import { loadLedgerFromLocalStorage } from "../managed/managed-cache.js";
 import { safeConsole } from "../security/diagnostics.js";
 import { showCustomAlert } from "../ui/dialogs.js";
 
-// --- 🌐 配信ドメイン互換レイヤ検証＆排他ガードユーティリティ [INV-FRONT-006] ---
+// --- 🌐 配信ドメイン互換レイヤ検証＆排他ガードユーティリティ [INV-FRONT-DOMAIN-STORAGE-SCOPE] ---
 const DOMAIN_COMPAT_STORAGE_KEY = "cividge_domain_compat_flags_v2";
 
 function normalizeDomainKey(domainUrl) {
@@ -190,7 +190,7 @@ export function initDomainManagement(deps) {
     const isCompat = await verifyDomainCompatLayer(formatted);
 
     if (!isCompat) {
-      // 🛡️ [INV-FRONT-006] 直結・未検証ドメインのみストレージ間で排他に保つ
+      // 🛡️ [INV-FRONT-DOMAIN-STORAGE-SCOPE] 直結・未検証ドメインのみストレージ間で排他に保つ
       try {
         const otherLedger = loadLedgerFromLocalStorage(otherProvider) || [];
         const foreignFiles = otherLedger.filter(f => {
